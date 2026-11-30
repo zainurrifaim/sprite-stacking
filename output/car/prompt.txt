@@ -1,0 +1,6 @@
+Chunky pixel art orthographic model sheet of a red 1980s wedge sports coupe with cream twin racing stripes, dark blue smoked glass, silver alloy wheels, rectangular warm ivory headlights, red rear taillights, and a low clean roof, with rich 3-tone hue-shifted pixel shading (deep cool-shifted shadows, saturated midtones, bright warm top highlights along ridges and edges), bold 3-4px stripes/accents, and crisp specular pixels on glass. Four views in a clean 1x4 horizontal row (or 2x2 grid) on a completely flat solid white or pale gray background:
+1. TOP view looking straight down, front pointing DOWN.
+2. SIDE view, front pointing LEFT.
+3. FRONT view.
+4. BACK view.
+Strictly orthographic: zero perspective, zero tilt, zero 3/4 angle. Identical scale across all four views so length, width, and height match pixel for pixel. Bold 1px dark outline around each view, solid flat color clusters, crisp internal panel shading, zero anti-aliasing, zero soft edges, zero cast ground shadows, zero grid lines, zero text, generous empty space between views.

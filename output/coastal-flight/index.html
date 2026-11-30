@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0c1d23">
+  <title>Coastal Flight</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="world.js"></script>
+  <script defer src="assets.js"></script>
+  <script defer src="flight.js"></script>
+</head>
+<body>
+  <main class="flight" aria-label="Coastal Flight game">
+    <canvas id="world" aria-label="Angled top-down view of the coast and aircraft"></canvas>
+    <div class="vignette" aria-hidden="true"></div>
+
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"><i></i></span>
+        <div><h1>Coastal Flight</h1><p>Juniper Coast</p></div>
+      </div>
+
+      <div class="compass" aria-label="Heading">
+        <div class="compass-marks" aria-hidden="true"><span>W</span><span>N</span><span>E</span><span>S</span></div>
+        <div class="compass-indicator" aria-hidden="true"></div>
+        <span id="heading">297°</span>
+      </div>
+
+      <div class="actions">
+        <button id="pause" type="button" aria-pressed="true" title="Pause or resume (P)">Resume</button>
+        <button id="help" type="button" aria-haspopup="dialog">Controls</button>
+      </div>
+    </header>
+
+    <section class="route panel" aria-labelledby="route-title">
+      <div class="route-top"><h2 id="route-title">Flight route</h2><span id="route-count">0 / 5</span></div>
+      <ol id="route-list">
+        <li class="current">Open water</li><li>Juniper Bay</li><li>Cedar Ridge</li>
+        <li>Briar Village</li><li>Harbor City</li>
+      </ol>
+      <button id="assist" class="primary" type="button">Follow route</button>
+    </section>
+
+    <div id="waypoint" aria-hidden="true" hidden><span></span></div>
+
+    <div class="status panel">
+      <div class="status-line"><span class="lamp"></span><span id="status" role="status">Loading coast</span></div>
+      <dl>
+        <div><dt>Speed</dt><dd><span id="speed">105</span> <small>kt</small></dd></div>
+        <div><dt>Altitude</dt><dd><span id="altitude">121</span> <small>m AGL</small></dd></div>
+      </dl>
+      <div class="location" id="location">Offshore</div>
+    </div>
+
+    <div class="keyboard" aria-hidden="true">
+      <span><kbd>A</kbd><kbd>D</kbd> Turn</span><span><kbd>W</kbd><kbd>S</kbd> Speed</span>
+      <span><kbd>Q</kbd><kbd>E</kbd> Altitude</span><span><kbd>Space</kbd> Boost</span>
+    </div>
+
+    <div class="touch" aria-label="Touch flight controls">
+      <div class="touch-group" role="group" aria-label="Turn">
+        <span>Turn</span>
+        <button type="button" data-hold="KeyA" aria-label="Turn left">◀</button>
+        <button type="button" data-hold="KeyD" aria-label="Turn right">▶</button>
+      </div>
+      <div class="touch-group" role="group" aria-label="Speed">
+        <span>Speed</span>
+        <button type="button" data-hold="KeyS" aria-label="Throttle down">−</button>
+        <button type="button" data-hold="KeyW" aria-label="Throttle up">+</button>
+      </div>
+      <div class="touch-group" role="group" aria-label="Altitude">
+        <span>Altitude</span>
+        <button type="button" data-hold="KeyQ" aria-label="Descend">−</button>
+        <button type="button" data-hold="KeyE" aria-label="Climb">+</button>
+      </div>
+      <button type="button" data-hold="Space">Boost</button>
+    </div>
+
+    <section class="map panel" aria-labelledby="map-title">
+      <div class="map-top"><h2 id="map-title">Navigation</h2><span aria-hidden="true">N ↑</span></div>
+      <canvas id="map" width="206" height="152" aria-label="Map of the coastal flight route"></canvas>
+    </section>
+
+    <dialog id="controls">
+      <h2>Flight controls</h2>
+      <p>Fly through the five waypoints in order, or select Follow route to let the jet take you there. You can keep exploring after the last waypoint.</p>
+      <p class="touch-help">Hold the buttons at the bottom of the screen to turn, change speed or altitude, or boost.</p>
+      <dl>
+        <div><dt><kbd>A</kbd> <kbd>D</kbd> or <kbd>←</kbd> <kbd>→</kbd></dt><dd>Turn left or right</dd></div>
+        <div><dt><kbd>W</kbd> <kbd>S</kbd> or <kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Throttle up or down</dd></div>
+        <div><dt><kbd>Q</kbd> <kbd>E</kbd></dt><dd>Descend or climb</dd></div>
+        <div><dt><kbd>Space</kbd></dt><dd>Hold for boost</dd></div>
+        <div><dt><kbd>P</kbd> / <kbd>R</kbd></dt><dd>Pause / restart the flight</dd></div>
+      </dl>
+      <form method="dialog"><button class="primary">Back to flight</button></form>
+    </dialog>
+  </main>
+</body>
+</html>
