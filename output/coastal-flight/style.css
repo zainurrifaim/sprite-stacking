@@ -91,6 +91,7 @@ button:focus-visible { outline: 2px solid #ffdf99; outline-offset: 3px; }
 .route li.current { color: #ffe2a7; font-weight: 650; }
 .route li.current::before { border-color: #ffe2a7; background: #ffe2a7; }
 .route li.done::before { background: #83b7a1; border-color: #83b7a1; }
+.explore { margin: -2px 0 10px; padding: 6px 8px; border-radius: 4px; background: #ffe2a714; color: #ffe2a7; font-size: 11px; line-height: 1.3; }
 .primary { border: 1px solid #ffe3a5; border-radius: 4px; background: var(--accent); color: #202e32; font-weight: 750; font-size: 13px; padding: 7px 10px; }
 .primary:hover { background: #ffe5ac; }
 .route .primary { display: block; width: 100%; }
@@ -120,6 +121,20 @@ button:focus-visible { outline: 2px solid #ffdf99; outline-offset: 3px; }
 .status dd { margin: 2px 0 0; font: 700 19px/1 ui-monospace, Consolas, monospace; }
 .status small { font-size: 10px; color: var(--muted); white-space: nowrap; }
 .location { border-top: 1px solid #b9d7d03b; padding-top: 6px; font-size: 11px; color: #bbd3cc; }
+.status { display: flex; gap: 13px; align-items: stretch; }
+.status-main { flex: 1; min-width: 0; }
+#climb { display: inline-block; min-width: 3.2ch; text-align: right; }
+.altimeter { display: flex; flex-direction: column; align-items: center; gap: 4px; padding-left: 12px; border-left: 1px solid #b9d7d03b; }
+.alt-label, .alt-value { font: 10px/1 ui-monospace, Consolas, monospace; color: var(--muted); white-space: nowrap; }
+.alt-value span { color: #edf5ed; font-weight: 700; }
+.alt-scale { position: relative; flex: 1; min-height: 58px; width: 14px; border: 1px solid #81a9a35e; border-radius: 2px; background: linear-gradient(#1d3f55, #275468); overflow: hidden; }
+.alt-scale i { position: absolute; left: 0; right: 0; display: block; }
+.alt-clouds { background: repeating-linear-gradient(90deg, #e8f4f0a8 0 2px, #e8f4f04d 2px 4px); }
+.alt-cirrus { background: repeating-linear-gradient(90deg, #e8f4f066 0 1px, transparent 1px 4px); }
+.alt-ground { bottom: 0; background: #6c8f57; border-top: 1px solid #a7c48a; }
+.alt-target { height: 0; border-top: 1px dashed #ffe2a7aa; }
+.alt-jet { left: -3px; right: -3px; height: 3px; margin-bottom: -1px; background: var(--accent); box-shadow: 0 0 0 1px #20293a; }
+.status:has(.warning) .alt-jet { background: #ffb88c; }
 
 .map { position: absolute; right: 28px; bottom: 25px; padding: 10px; }
 .map-top { margin: 0 0 8px; }
@@ -162,6 +177,8 @@ dialog dd { margin: 0; }
   .status { left: 12px; min-width: 156px; padding: 8px; }
   .status dl { gap: 10px; }
   .status dd { font-size: 16px; }
+  .status dl > div:nth-child(3) { display: none; }
+  .altimeter { padding-left: 8px; }
   .keyboard { display: none; }
 }
 

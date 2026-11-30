@@ -112,40 +112,115 @@
     });
   }
 
-  const cloudShapes = [
-    {size:[103,67,32], lobes:[[-30,8,9,20,13,9],[-19,1,13,24,18,13],[-2,-6,17,23,22,14],
-      [17,5,15,26,19,14],[35,9,10,15,12,9],[12,15,12,24,14,11]]},
-    {size:[136,86,37], lobes:[[-42,8,11,24,15,11],[-25,-6,17,24,24,15],[-10,-14,21,25,25,16],
-      [12,-8,18,32,25,16],[41,3,14,25,19,13],[27,18,11,28,17,10],[-7,14,14,27,20,13]]},
-    {size:[63,57,37], lobes:[[-13,7,11,17,15,10],[-8,-3,16,16,15,14],[4,-9,22,19,16,15],
-      [13,5,15,17,16,12],[7,15,11,15,11,10]]}
-  ];
+  // Clouds are unions of ellipsoid lobes. Cumulus lobes are centred low so the volume cuts
+  // them off flat at z = 0, which gives each cloud a flat base. Wisps are thin streaks along
+  // the wind for the high layer. Each kind has a few seeded variants, baked once on first use.
+  const CLOUD_KINDS = {
+    puff:    {variants:4, width:[34, 50],   lobes:[3, 5],   height:[16, 22]},
+    cumulus: {variants:4, width:[62, 88],   lobes:[5, 8],   height:[23, 30]},
+    tower:   {variants:4, width:[96, 128],  lobes:[8, 11],  height:[31, 40]},
+    bank:    {variants:2, width:[170, 220], lobes:[12, 16], height:[28, 37]},
+    wisp:    {variants:4, width:[70, 124],  lobes:[4, 7],   height:[3, 5]}
+  };
+  // Light to dark. The undersides go lavender-blue like the reference art.
+  const CLOUD_TONES = [0xffffff, 0xeef2f8, 0xd8dfef, 0xbcc5e0, 0x9da8cc];
+  const WISP_TONES = [0xffffff, 0xf0f4fa, 0xdce3f0];
+  const BAYER = [0, 0.5, 0.75, 0.25];
+  const SUN = (() => {
+    const x = -LIGHT_X, y = -LIGHT_Y, z = 0.95, n = Math.hypot(x, y, z);
+    return [x / n, y / n, z / n];
+  })();
 
-  function cloud(variant) {
-    const {size, lobes} = cloudShapes[variant];
-    return paint(volume(...size), (x, y, z, ix, iy) => {
-      let best = Infinity;
-      let normalLight = 0;
-      for (const [cx, cy, cz, rx, ry, rz] of lobes) {
-        const u = (x - cx) / rx, v = (y - cy) / ry, w = (z - cz) / rz;
-        const distance = u * u + v * v + w * w;
-        if (distance < best) {
-          best = distance;
-          normalLight = w * 0.57 - u * 0.20 - v * 0.17;
-        }
+  function cloudLobes(kind, variant) {
+    const spec = CLOUD_KINDS[kind];
+    const salt = 6151 + kind.charCodeAt(0) * 131 + kind.length * 17;
+    let n = 0;
+    const rnd = () => W.random(variant, n++, salt);
+    const width = W.mix(spec.width[0], spec.width[1], rnd());
+    const height = W.mix(spec.height[0], spec.height[1], rnd());
+    const count = Math.round(W.mix(spec.lobes[0], spec.lobes[1], rnd()));
+    const lobes = [];
+    if (kind === "wisp") {
+      const bend = (rnd() - 0.5) * 0.9;
+      for (let i = 0; i < count; i++) {
+        const t = i / (count - 1) - 0.5;
+        const x = t * width * 0.78;
+        const y = bend * t * t * width * 0.5 + (rnd() - 0.5) * 7;
+        lobes.push([x, y, height * 0.45, width * W.mix(0.13, 0.22, rnd()), W.mix(3, 6.5, rnd()),
+          height * W.mix(0.5, 0.8, rnd())]);
       }
-      const texture = W.random(ix, iy, 6284);
-      if (best > 0.98 + (texture - 0.5) * 0.053) return 0;
-      const lighting = normalLight + ((ix % 4) * 0.008 + (iy % 4) * 0.012);
-      if (lighting > 0.40) return 0xfff9e8;
-      if (lighting > 0.20) return 0xf1f5ea;
-      if (lighting > 0.02) return 0xd4e6e2;
-      if (lighting > -0.18) return 0xb4d0d1;
-      return 0x8fb4c2;
-    });
+      return lobes;
+    }
+    const depth = width * (kind === "bank" ? 0.6 : 0.72);
+    const reach = kind === "puff" ? 0.5 : 0.74;
+    for (let i = 0; i < count; i++) {
+      const angle = rnd() * W.TAU;
+      const r = i === 0 ? 0 : Math.sqrt(rnd()) * reach;
+      const x = Math.cos(angle) * r * width / 2, y = Math.sin(angle) * r * depth / 2;
+      // Lobes near the middle are bigger and taller, so each cloud domes up.
+      const middle = 1 - r * 0.5;
+      const rx = width * W.mix(0.17, 0.27, rnd()) * middle * (kind === "puff" ? 1.35 : 1);
+      const rz = height / 1.28 * W.mix(0.62, 1, rnd()) * middle;
+      lobes.push([x, y, rz * 0.28, rx, rx * W.mix(0.82, 1.08, rnd()), rz]);
+    }
+    return lobes;
   }
 
-  function bake(v, isShadow = false) {
+  function cloudVolume(kind, variant) {
+    const lobes = cloudLobes(kind, variant);
+    let mx = 0, my = 0, mz = 0;
+    for (const [x, y, z, rx, ry, rz] of lobes) {
+      mx = Math.max(mx, Math.abs(x) + rx);
+      my = Math.max(my, Math.abs(y) + ry);
+      mz = Math.max(mz, z + rz);
+    }
+    const v = volume(2 * Math.ceil(mx) + 3, 2 * Math.ceil(my) + 3, Math.ceil(mz) + 2);
+    const {w, h, d, colors} = v;
+    const best = new Float32Array(w * h * d).fill(9);
+    const light = new Float32Array(w * h * d);
+    const cx = (w - 1) / 2, cy = (h - 1) / 2;
+    // Each lobe only visits its own bounding box; every voxel keeps the lobe it is deepest in.
+    for (const [lx, ly, lz, rx, ry, rz] of lobes) {
+      const x0 = Math.max(0, Math.floor(cx + lx - rx)), x1 = Math.min(w - 1, Math.ceil(cx + lx + rx));
+      const y0 = Math.max(0, Math.floor(cy + ly - ry)), y1 = Math.min(h - 1, Math.ceil(cy + ly + ry));
+      const z1 = Math.min(d - 1, Math.ceil(lz + rz));
+      for (let z = 0; z <= z1; z++) {
+        const s = (z - lz) / rz;
+        for (let y = y0; y <= y1; y++) {
+          const t = (y - cy - ly) / ry;
+          for (let x = x0; x <= x1; x++) {
+            const u = (x - cx - lx) / rx;
+            const q = u * u + t * t + s * s;
+            const i = (z * h + y) * w + x;
+            if (q >= best[i]) continue;
+            best[i] = q;
+            const nx = u / rx, ny = t / ry, nz = s / rz, len = Math.hypot(nx, ny, nz) || 1;
+            light[i] = (nx * SUN[0] + ny * SUN[1] + nz * SUN[2]) / len;
+          }
+        }
+      }
+    }
+    const tones = kind === "wisp" ? WISP_TONES : CLOUD_TONES;
+    for (let z = 0; z < d; z++) {
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const i = (z * h + y) * w + x;
+          if (best[i] > 0.97 + (W.random(x, y + z * 389, 6284) - 0.5) * 0.1) continue;
+          // Sunlit tops stay white and the lower sides shade to blue. A faint ring every few
+          // layers gives the stepped contour look of the reference art.
+          const top = z / (d - 1);
+          const ring = kind !== "wisp" && z % 4 === 3 ? 0.1 : 0;
+          const bright = 0.4 + light[i] * 0.55 + (top - 0.5) * 0.75 - ring - (z < 2 ? 0.22 : 0);
+          const level = (1 - W.clamp(bright, 0, 1)) * (tones.length - 1) + BAYER[(x & 1) + 2 * ((y + z) & 1)];
+          colors[i] = tones[W.clamp(Math.floor(level), 0, tones.length - 1)];
+        }
+      }
+    }
+    v.lobes = lobes;
+    return v;
+  }
+
+  function bake(v, isShadow = false, shadowColor = 0xff374527, ditherEdge = false) {
     const ox = Math.ceil(v.w / 2 + (isShadow ? v.d * LIGHT_X : 0)) + 2;
     const oy = Math.ceil(v.h * W.PITCH / 2 + (isShadow ? 0 : v.d * W.LIFT)) + 2;
     const w = ox + Math.ceil(v.w / 2 + (isShadow ? v.d * LIGHT_X : 0)) + 3;
@@ -162,8 +237,20 @@
           const dx = Math.round(ox + x - (v.w - 1) / 2 + (isShadow ? z * LIGHT_X : 0));
           const dy = Math.round(oy + (y - (v.h - 1) / 2 + (isShadow ? z * LIGHT_Y : 0)) * W.PITCH -
             (isShadow ? 0 : z * W.LIFT));
-          pixels[dy * w + dx] = isShadow ? 0xff374527 :
+          pixels[dy * w + dx] = isShadow ? shadowColor :
             0xff000000 | ((color & 255) << 16) | (color & 0xff00) | (color >> 16);
+        }
+      }
+    }
+    if (ditherEdge) {
+      // Thin the rim to a checkerboard so large shadows get a soft pixel-art edge.
+      const solid = pixels.slice();
+      for (let y = 1; y < h - 1; y++) {
+        for (let x = 1; x < w - 1; x++) {
+          const i = y * w + x;
+          if (solid[i] && (x + y) & 1 && (!solid[i - 1] || !solid[i + 1] || !solid[i - w] || !solid[i + w])) {
+            pixels[i] = 0;
+          }
         }
       }
     }
@@ -171,10 +258,39 @@
     return {image:result, ox, oy};
   }
 
+  // A baked cloud: its image, a ground shadow meant for "multiply" blending, its height, and
+  // its lobes for testing whether a point is inside it.
+  function cloudSprite(kind, variant = 0) {
+    const key = "cloud:" + kind + variant;
+    if (!cache.has(key)) {
+      const v = cloudVolume(kind, variant % CLOUD_KINDS[kind].variants);
+      const sprite = bake(v);
+      // Multiplied over the ground, this mid blue darkens and cools whatever is underneath.
+      sprite.shadow = bake(v, true, 0xff9c7a62, true);
+      sprite.height = v.d;
+      sprite.lobes = v.lobes;
+      cache.set(key, sprite);
+    }
+    return cache.get(key);
+  }
+
+  // How deep a point is inside a cloud: below 1 is inside, and the value grows with distance
+  // outside (it is the squared distance in lobe radii, so 4 is two radii away). The offsets
+  // are from the cloud's anchor: the middle of its footprint, at its base.
+  function cloudDepth(sprite, dx, dy, dz) {
+    if (dz < -1 || dz > sprite.height) return Infinity;
+    let best = Infinity;
+    for (const [x, y, z, rx, ry, rz] of sprite.lobes) {
+      const u = (dx - x) / rx, v = (dy - y) / ry, w = (Math.max(dz, 0) - z) / rz;
+      best = Math.min(best, u * u + v * v + w * w);
+    }
+    return best;
+  }
+
   function get(kind, variant = 0) {
     const key = kind + variant;
     if (!cache.has(key)) {
-      const v = kind === "cloud" ? cloud(variant) : kind === "oak" || kind === "pine" ? foliage(kind, variant) :
+      const v = kind === "oak" || kind === "pine" ? foliage(kind, variant) :
         kind === "rock" ? stone(variant) : architecture(kind, variant);
       const sprite = bake(v);
       sprite.shadow = bake(v, true);
@@ -202,7 +318,7 @@
   const jetImages = new Map();
   let jet = null;
   let jetImage = null;
-  let jetFrame = null;
+  const jetFrames = new Map();
 
   function loadJet(id = DEFAULT_JET) {
     const spec = JETS[id];
@@ -225,7 +341,7 @@
     return ready.then(image => {
       jet = {id, ...spec};
       jetImage = image;
-      jetFrame = frameSize(jet);
+      jetFrames.clear();
       jetCache.clear();
       return jet;
     });
@@ -233,14 +349,23 @@
 
   const BANK_SHEAR_X = 0.16;
   const BANK_SHEAR_Y = 0.12;
+  // Pitch is drawn in steps: each step tilts the nose by PITCH_STEP radians.
+  const PITCH_STEP = 0.095;
+  const PITCH_STEPS = 4;
+  const ZOOM_STEPS = 40;
 
-  function frameSize(spec) {
-    const k = spec.scale / 0.49;
-    const reach = Math.max(spec.pivot, spec.slices - 1 - spec.pivot) * 2 * BANK_SHEAR_X * k;
-    const radius = Math.ceil(Math.hypot(spec.w, spec.h) / 2 * spec.scale + reach) + 3;
-    const above = Math.ceil(radius * W.PITCH + (spec.slices - 1 - spec.pivot) * spec.scale) + 2;
-    const below = Math.ceil(radius * W.PITCH + spec.pivot * spec.scale) + 2;
-    return {w:radius * 2, h:above + below, ox:radius, oy:above, k};
+  // Canvas size and origin for one jet at one zoom, with room for the bank and pitch tilts.
+  function frameSize(spec, zoom) {
+    const scale = spec.scale * zoom;
+    const k = scale / 0.49;
+    const tallest = Math.max(spec.pivot, spec.slices - 1 - spec.pivot);
+    const reach = tallest * 2 * BANK_SHEAR_X * k;
+    const tilt = Math.sin(PITCH_STEP * PITCH_STEPS);
+    const lift = Math.ceil((Math.hypot(spec.w, spec.h) / 2 + tallest) * scale * tilt);
+    const radius = Math.ceil(Math.hypot(spec.w, spec.h) / 2 * scale + reach) + lift + 3;
+    const above = Math.ceil(radius * W.PITCH + (spec.slices - 1 - spec.pivot) * scale) + lift + 2;
+    const below = Math.ceil(radius * W.PITCH + spec.pivot * scale) + lift + 2;
+    return {w:radius * 2, h:above + below, ox:radius, oy:above, k, scale};
   }
 
   // World-space offsets of each engine port for a heading, for exhaust placement.
@@ -254,27 +379,42 @@
     }));
   }
 
-  function aircraft(heading, bank) {
+  // One rendered view of the current jet. `pitch` is the nose angle in radians (positive is
+  // nose up) and `zoom` is its perspective size from W.depth; both are rounded to steps so the
+  // views can be cached.
+  function aircraft(heading, bank, pitch = 0, zoom = 1) {
     const angles = 64;
     const yaw = Math.round((heading - Math.PI / 2) / W.TAU * angles);
     const index = ((yaw % angles) + angles) % angles;
     const lean = Math.round(bank * 2);
-    const key = index + ":" + lean;
+    const tilt = W.clamp(Math.round(pitch / PITCH_STEP), -PITCH_STEPS, PITCH_STEPS);
+    const size = Math.round(zoom * ZOOM_STEPS);
+    const key = index + ":" + lean + ":" + tilt + ":" + size;
     const found = jetCache.get(key);
-    if (found) return found;
+    if (found) {
+      jetCache.delete(key);
+      jetCache.set(key, found);
+      return found;
+    }
 
-    const {w, h, ox, oy, k} = jetFrame;
+    if (!jetFrames.has(size)) jetFrames.set(size, frameSize(jet, size / ZOOM_STEPS));
+    const {w, h, ox, oy, k, scale} = jetFrames.get(size);
     const body = canvas(w, h);
     const ctx = body.getContext("2d");
     ctx.imageSmoothingEnabled = false;
     const angle = index * W.TAU / angles;
     const direction = angle + Math.PI / 2;
+    const fx = Math.cos(direction), fy = Math.sin(direction);
+    const rise = Math.sin(tilt * PITCH_STEP);
     for (let z = 0; z < jet.slices; z++) {
       const offset = z - jet.pivot;
       ctx.save();
-      ctx.translate(ox + Math.sin(direction) * lean * offset * BANK_SHEAR_X * k,
-        oy - offset * jet.scale + Math.cos(direction) * lean * offset * BANK_SHEAR_Y * k);
-      ctx.scale(jet.scale, W.PITCH * jet.scale);
+      // Pitching the nose up leans the upper slices back along the heading, and the transform
+      // below lifts each slice's front edge and lowers its tail.
+      ctx.translate(ox + Math.sin(direction) * lean * offset * BANK_SHEAR_X * k - fx * offset * scale * rise,
+        oy - offset * scale + Math.cos(direction) * lean * offset * BANK_SHEAR_Y * k -
+        fy * W.PITCH * offset * scale * rise);
+      ctx.transform(scale, -rise * scale * fx, 0, W.PITCH * scale - rise * scale * fy, 0, 0);
       ctx.rotate(angle);
       ctx.drawImage(jetImage, z * jet.w, 0, jet.w, jet.h, -(jet.w - 1) / 2, -(jet.h - 1) / 2, jet.w, jet.h);
       ctx.restore();
@@ -299,10 +439,10 @@
     target.drawImage(body, 0, 0);
     const result = {image, ox, oy, shadow};
     jetCache.set(key, result);
-    if (jetCache.size > 96) jetCache.delete(jetCache.keys().next().value);
+    if (jetCache.size > 240) jetCache.delete(jetCache.keys().next().value);
     return result;
   }
 
-  root.CoastAssets = {canvas, get, loadJet, aircraft, enginePorts, JETS, DEFAULT_JET, LIGHT_X, LIGHT_Y};
+  root.CoastAssets = {canvas, get, cloudSprite, cloudDepth, CLOUD_KINDS, loadJet, aircraft, enginePorts, JETS, DEFAULT_JET, LIGHT_X, LIGHT_Y};
 })(globalThis);
 

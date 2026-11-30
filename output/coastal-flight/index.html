@@ -40,6 +40,7 @@
         <li class="current">Open water</li><li>Juniper Bay</li><li>Cedar Ridge</li>
         <li>Briar Village</li><li>Harbor City</li>
       </ol>
+      <p id="explore" class="explore" hidden></p>
       <button id="assist" class="primary" type="button">Follow route</button>
       <div class="aircraft">
         <label for="aircraft">Aircraft</label>
@@ -50,12 +51,26 @@
     <div id="waypoint" aria-hidden="true" hidden><span></span></div>
 
     <div class="status panel">
-      <div class="status-line"><span class="lamp"></span><span id="status" role="status">Loading coast</span></div>
-      <dl>
-        <div><dt>Speed</dt><dd><span id="speed">105</span> <small>kt</small></dd></div>
-        <div><dt>Altitude</dt><dd><span id="altitude">121</span> <small>m AGL</small></dd></div>
-      </dl>
-      <div class="location" id="location">Offshore</div>
+      <div class="status-main">
+        <div class="status-line"><span class="lamp"></span><span id="status" role="status">Loading coast</span></div>
+        <dl>
+          <div><dt>Speed</dt><dd><span id="speed">105</span> <small>kt</small></dd></div>
+          <div><dt>Altitude</dt><dd><span id="altitude">121</span> <small>m AGL</small></dd></div>
+          <div><dt>Climb</dt><dd><span id="climb">0</span> <small>m/s</small></dd></div>
+        </dl>
+        <div class="location" id="location">Offshore</div>
+      </div>
+      <div class="altimeter" title="Altitude above sea level">
+        <span class="alt-label">MSL</span>
+        <div class="alt-scale" aria-hidden="true">
+          <i class="alt-cirrus"></i>
+          <i class="alt-clouds"></i>
+          <i class="alt-ground"></i>
+          <i class="alt-target"></i>
+          <i class="alt-jet"></i>
+        </div>
+        <span class="alt-value"><span id="msl">121</span> m</span>
+      </div>
     </div>
 
     <div class="keyboard" aria-hidden="true">
@@ -90,7 +105,7 @@
 
     <dialog id="controls">
       <h2>Flight controls</h2>
-      <p>Fly through the five waypoints in order, or select Follow route to let the jet take you there. You can keep exploring after the last waypoint.</p>
+      <p>Fly through the five waypoints in order, or select Follow route to let the jet take you there. After the last waypoint the world keeps going: fly over towns and villages to find them, or select Explore to fly to the nearest one you haven't found.</p>
       <p class="touch-help">Hold the buttons at the bottom of the screen to turn, change speed or altitude, or boost.</p>
       <dl>
         <div><dt><kbd>A</kbd> <kbd>D</kbd> or <kbd>←</kbd> <kbd>→</kbd></dt><dd>Turn left or right</dd></div>
