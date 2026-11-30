@@ -95,6 +95,21 @@ button:focus-visible { outline: 2px solid #ffdf99; outline-offset: 3px; }
 .primary:hover { background: #ffe5ac; }
 .route .primary { display: block; width: 100%; }
 .route .primary[aria-pressed="true"] { background: #28454d; color: #ffe2a7; border-color: #d0b17a; }
+.aircraft { margin-top: 11px; padding-top: 9px; border-top: 1px solid #b9d7d03b; }
+.aircraft label { display: block; margin-bottom: 5px; font-size: 10px; letter-spacing: 0.10em; text-transform: uppercase; color: var(--muted); }
+.aircraft select {
+  width: 100%;
+  font: inherit;
+  font-size: 12px;
+  color: #edf5ed;
+  background: #112a35;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 5px 6px;
+  cursor: pointer;
+}
+.aircraft select:hover { background: #1b3a45; }
+.aircraft select:focus-visible { outline: 2px solid #ffdf99; outline-offset: 2px; }
 
 .status { position: absolute; left: 28px; bottom: 25px; min-width: 206px; padding: 11px 13px; }
 .status-line { display: flex; align-items: center; gap: 7px; color: #d8efe5; font-size: 12px; font-weight: 650; }
@@ -140,6 +155,8 @@ dialog dd { margin: 0; }
   .route { top: 66px; left: 12px; width: 145px; padding: 8px; }
   .route li { font-size: 11px; padding-top: 3px; padding-bottom: 3px; }
   .route li::before { top: 6px; }
+  .aircraft { margin-top: 7px; padding-top: 6px; }
+  .aircraft select { font-size: 11px; padding: 4px; }
   .map { right: 12px; padding: 6px; }
   #map { width: 112px; height: auto; }
   .status { left: 12px; min-width: 156px; padding: 8px; }

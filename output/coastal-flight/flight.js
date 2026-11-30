@@ -137,15 +137,21 @@
       });
     }
     $("help").addEventListener("click", openControls);
+    picker.addEventListener("change", () => {
+      picker.blur();
+      chooseJet(picker.value);
+    });
     window.addEventListener("keydown", event => {
       if (controls.open || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.target instanceof HTMLSelectElement) return;
       if (event.target instanceof HTMLButtonElement && event.code === "Space") return;
-      if (!flightKeys.includes(event.code) && !["KeyP","KeyR","KeyH"].includes(event.code)) return;
+      if (!flightKeys.includes(event.code) && !["KeyP","KeyR","KeyH","KeyJ"].includes(event.code)) return;
       event.preventDefault();
       if (event.repeat) return;
       if (event.code === "KeyP") togglePause();
       else if (event.code === "KeyR" && ready) reset();
       else if (event.code === "KeyH") openControls();
+      else if (event.code === "KeyJ") cycleJet(event.shiftKey ? -1 : 1);
       else if (flightKeys.includes(event.code)) takeControl(event.code);
     });
     window.addEventListener("keyup", event => keySet.delete(event.code));
@@ -323,8 +329,10 @@
     if (time < trailCredit) return;
     trailCredit = time + (boosting ? 0.016 : 0.031);
     const vx = Math.cos(plane.heading), vy = Math.sin(plane.heading);
-    trail.push({x:plane.x - vx * 23, y:plane.y - vy * 23, z:plane.z,
-      vx, vy, birth:time, bright:boosting});
+    for (const port of A.enginePorts(plane.heading)) {
+      trail.push({x:plane.x + port.x, y:plane.y + port.y, z:plane.z + port.z,
+        vx, vy, birth:time, bright:boosting});
+    }
   }
 
   function buildRoads() {
@@ -621,6 +629,7 @@
       else row.removeAttribute("aria-current");
     });
     const status = loadError ? "Aircraft asset unavailable" : !ready ? "Loading coast" :
+      notice && performance.now() < notice.until ? notice.text :
       waypoint === W.route.length && paused ? "Route complete" : paused ? (time > 0 ? "Paused" : "Ready to fly") :
       altitude < 21 ? "Low terrain clearance" : boosting ? "Boost active" : assist ? "Following route" : "Free flight";
     $("status").classList.toggle("warning", altitude < 21 && !paused);
@@ -647,7 +656,72 @@
     requestAnimationFrame(tick);
   }
 
+  // Aircraft selection. The choice comes from ?jet=<folder>, then the last saved pick, then the
+  // default, and the current aircraft keeps flying while the next strip loads.
+  const picker = $("aircraft");
+  const jetIds = Object.keys(A.JETS);
+  const storageKey = "coastal-flight:jet";
   let jetLoaded = false;
+  let jetId = null;
+  let jetRequest = 0;
+  let notice = null;
+
+  for (const id of jetIds) picker.add(new Option(A.JETS[id].name, id));
+
+  function savedJet() {
+    const fromUrl = new URLSearchParams(location.search).get("jet");
+    if (A.JETS[fromUrl]) return fromUrl;
+    try {
+      const stored = localStorage.getItem(storageKey);
+      if (A.JETS[stored]) return stored;
+    } catch {}
+    return A.DEFAULT_JET;
+  }
+
+  function announce(text) {
+    notice = {text, until:performance.now() + 2200};
+    drawHud();
+    setTimeout(drawHud, 2300);
+  }
+
+  function chooseJet(id) {
+    if (!A.JETS[id] || id === jetId) return Promise.resolve();
+    const request = ++jetRequest;
+    picker.value = id;
+    return A.loadJet(id).then(() => {
+      if (request !== jetRequest) return;
+      jetId = id;
+      trail = [];
+      try { localStorage.setItem(storageKey, id); } catch {}
+      if (!jetLoaded) {
+        jetLoaded = true;
+        ready = baseReady;
+        refreshControls();
+      } else {
+        announce(A.JETS[id].name);
+      }
+      dirty = true;
+      drawHud();
+    }).catch(error => {
+      if (request !== jetRequest) return;
+      console.error(error);
+      if (jetId) {
+        picker.value = jetId;
+        announce("Aircraft unavailable");
+      } else if (id !== A.DEFAULT_JET) {
+        return chooseJet(A.DEFAULT_JET);
+      } else {
+        loadError = error;
+        drawHud();
+      }
+    });
+  }
+
+  function cycleJet(step) {
+    const from = jetIds.indexOf(picker.value);
+    chooseJet(jetIds[(from + step + jetIds.length) % jetIds.length]);
+  }
+
   resize();
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
@@ -657,15 +731,6 @@
   startWorker();
   bindControls();
   requestAnimationFrame(tick);
-  A.loadJet().then(() => {
-    jetLoaded = true;
-    ready = baseReady;
-    refreshControls();
-    drawHud();
-  }).catch(error => {
-    loadError = error;
-    drawHud();
-    console.error(error);
-  });
+  chooseJet(savedJet());
 })();
 

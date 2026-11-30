@@ -184,22 +184,74 @@
     return cache.get(key);
   }
 
-  const jetImage = new Image();
+  // Each aircraft is a sprite-stacking strip from a sibling output folder. All strips put the
+  // nose along +Y and run their slices bottom to top. Engine ports are slice-pixel coordinates
+  // relative to the slice centre, with Z counted from the bottom slice (as in each build.py).
+  // `pivot` is the slice that sits at the aircraft's flight altitude, and `scale` sets its size
+  // in world units per slice pixel so the three craft read at similar sizes on the coast.
+  const JETS = {
+    "fantasy-jet": {name:"Fantasy Jet", src:"../fantasy-jet/slices.png",
+      w:95, h:113, slices:36, scale:0.49, pivot:13, engines:[[0, -52, 13]]},
+    "pg-skygrasper": {name:"Skygrasper + Aile",src:"../pg-skygrasper/slices.png",
+      w:141, h:123, slices:43, scale:0.43, pivot:12, engines:[[-11, -54, 21], [11, -54, 21]]},
+    "twin-boom-strike-craft": {name:"Twin-Boom Strike Craft", src:"../twin-boom-strike-craft/slices.png",
+      w:109, h:105, slices:35, scale:0.48, pivot:14, engines:[[-31, -50, 14], [31, -50, 14]]}
+  };
+  const DEFAULT_JET = "fantasy-jet";
   const jetCache = new Map();
-  const jet = {w:95, h:113, slices:36, scale:0.49};
+  const jetImages = new Map();
+  let jet = null;
+  let jetImage = null;
+  let jetFrame = null;
 
-  function loadJet() {
-    return new Promise((resolve, reject) => {
-      jetImage.onload = () => {
-        if (jetImage.naturalWidth !== jet.w * jet.slices || jetImage.naturalHeight !== jet.h) {
-          reject(new Error("The fantasy jet strip dimensions do not match its 36-slice manifest."));
+  function loadJet(id = DEFAULT_JET) {
+    const spec = JETS[id];
+    if (!spec) return Promise.reject(new Error("Unknown aircraft: " + id));
+    const ready = jetImages.get(id) ?? new Promise((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => {
+        if (image.naturalWidth !== spec.w * spec.slices || image.naturalHeight !== spec.h) {
+          reject(new Error(`The ${spec.name} strip does not match its ${spec.slices}-slice manifest.`));
           return;
         }
-        resolve();
+        resolve(image);
       };
-      jetImage.onerror = () => reject(new Error("The fantasy jet slice strip could not be loaded."));
-      jetImage.src = "../fantasy-jet/slices.png";
+      image.onerror = () => reject(new Error(`The ${spec.name} slice strip could not be loaded.`));
+      image.src = spec.src;
     });
+    jetImages.set(id, ready);
+    ready.catch(() => jetImages.delete(id));
+    // Keep drawing the current aircraft until the new strip is ready, then swap in one step.
+    return ready.then(image => {
+      jet = {id, ...spec};
+      jetImage = image;
+      jetFrame = frameSize(jet);
+      jetCache.clear();
+      return jet;
+    });
+  }
+
+  const BANK_SHEAR_X = 0.16;
+  const BANK_SHEAR_Y = 0.12;
+
+  function frameSize(spec) {
+    const k = spec.scale / 0.49;
+    const reach = Math.max(spec.pivot, spec.slices - 1 - spec.pivot) * 2 * BANK_SHEAR_X * k;
+    const radius = Math.ceil(Math.hypot(spec.w, spec.h) / 2 * spec.scale + reach) + 3;
+    const above = Math.ceil(radius * W.PITCH + (spec.slices - 1 - spec.pivot) * spec.scale) + 2;
+    const below = Math.ceil(radius * W.PITCH + spec.pivot * spec.scale) + 2;
+    return {w:radius * 2, h:above + below, ox:radius, oy:above, k};
+  }
+
+  // World-space offsets of each engine port for a heading, for exhaust placement.
+  function enginePorts(heading) {
+    if (!jet) return [];
+    const fx = Math.cos(heading), fy = Math.sin(heading);
+    return jet.engines.map(([x, y, z]) => ({
+      x: (y * fx + x * fy) * jet.scale,
+      y: (y * fy - x * fx) * jet.scale,
+      z: (z - jet.pivot) * jet.scale / W.LIFT
+    }));
   }
 
   function aircraft(heading, bank) {
@@ -211,17 +263,17 @@
     const found = jetCache.get(key);
     if (found) return found;
 
-    const w = 84, h = 89, ox = w / 2, oy = 50;
+    const {w, h, ox, oy, k} = jetFrame;
     const body = canvas(w, h);
     const ctx = body.getContext("2d");
     ctx.imageSmoothingEnabled = false;
     const angle = index * W.TAU / angles;
     const direction = angle + Math.PI / 2;
     for (let z = 0; z < jet.slices; z++) {
-      const offset = z - 13;
+      const offset = z - jet.pivot;
       ctx.save();
-      ctx.translate(ox + Math.sin(direction) * lean * offset * 0.16,
-        oy - offset * 0.49 + Math.cos(direction) * lean * offset * 0.12);
+      ctx.translate(ox + Math.sin(direction) * lean * offset * BANK_SHEAR_X * k,
+        oy - offset * jet.scale + Math.cos(direction) * lean * offset * BANK_SHEAR_Y * k);
       ctx.scale(jet.scale, W.PITCH * jet.scale);
       ctx.rotate(angle);
       ctx.drawImage(jetImage, z * jet.w, 0, jet.w, jet.h, -(jet.w - 1) / 2, -(jet.h - 1) / 2, jet.w, jet.h);
@@ -251,6 +303,6 @@
     return result;
   }
 
-  root.CoastAssets = {canvas, get, loadJet, aircraft, LIGHT_X, LIGHT_Y};
+  root.CoastAssets = {canvas, get, loadJet, aircraft, enginePorts, JETS, DEFAULT_JET, LIGHT_X, LIGHT_Y};
 })(globalThis);
 
