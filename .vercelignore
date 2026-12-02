@@ -1,0 +1,9 @@
+# Vercel publishes only the browser demos in output/. Everything else in this repository is the
+# agent skill's source, tests and local tool settings, which no page loads.
+/*
+!/output
+!/vercel.json
+
+# Build scripts and their caches are not needed to play.
+*.py
+__pycache__/

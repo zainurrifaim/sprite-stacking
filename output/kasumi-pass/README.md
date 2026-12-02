@@ -88,6 +88,18 @@ In a battle you line up in the left lane, and the rival lines up in the right la
 
 A run is voided if the car jumps more than 25 m along the road in one step, which it can only do by being moved. Recovering with R puts the car back where it was, so it never voids a run.
 
+## Deploying
+
+The game is static files, so any static host can serve it without a build step or a framework. The repository is set up for Vercel:
+
+- **`vercel.json`:**
+  - serves the repository as-is, with no build;
+  - sends the bare domain to `/output/kasumi-pass/`;
+  - adds the trailing slash the game's relative paths need.
+- **`.vercelignore`:** publishes only `output/` (minus Python build scripts), because the game loads the cars from their sibling folders there. The skill sources, tests and agent settings stay out.
+
+Import the repository in Vercel and keep the defaults; there is nothing to set. Best times are stored per browser and per site, so a deployed copy starts with an empty board.
+
 ## Updating the files
 
 `index.html` loads every script and the stylesheet with a version query (`?v=14`), and the terrain worker passes the same one on to its own imports. A browser never mixes a changed file with stale cached ones. Bump the number in `index.html` whenever you change a script.
