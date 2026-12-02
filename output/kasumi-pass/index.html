@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#14201a">
+  <title>Kasumi Pass</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css?v=14">
+  <script defer src="track.js?v=14"></script>
+  <script defer src="terrain.js?v=14"></script>
+  <script defer src="assets.js?v=14"></script>
+  <script defer src="car.js?v=14"></script>
+  <script defer src="race.js?v=14"></script>
+  <script defer src="rival.js?v=14"></script>
+  <script defer src="effects.js?v=14"></script>
+  <script defer src="audio.js?v=14"></script>
+  <script defer src="game.js?v=14"></script>
+</head>
+<body>
+  <main class="pass" aria-label="Kasumi Pass downhill driving game">
+    <canvas id="world" aria-label="Angled top-down view of the mountain road and the car"></canvas>
+    <div class="vignette" aria-hidden="true"></div>
+
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"><i></i></span>
+        <div><h1>Kasumi Pass</h1><p>Downhill · AE86</p></div>
+      </div>
+      <div class="actions">
+        <button id="pause" type="button" aria-pressed="false" title="Pause or resume (P)">Pause</button>
+        <button id="help" type="button" aria-haspopup="dialog" title="Controls (H)">Controls</button>
+      </div>
+    </header>
+
+    <div class="toggles" role="group" aria-label="Atmosphere">
+      <button type="button" data-toggle="night" aria-pressed="false" title="Night (N)"><i class="icon-night" aria-hidden="true"></i>Night</button>
+      <button type="button" data-toggle="mist" aria-pressed="false" title="Mist (F)"><i class="icon-mist" aria-hidden="true"></i>Mist</button>
+      <button type="button" data-toggle="sound" aria-pressed="true" title="Sound (M)"><i class="icon-sound" aria-hidden="true"></i>Sound</button>
+    </div>
+
+    <section class="timer panel" aria-label="Run timer">
+      <span id="clock" class="clock">0:00.000</span>
+      <div class="timer-sub"><span id="delta" class="delta" hidden></span><span id="best-line">No best yet</span></div>
+      <ol id="sectors" class="sectors" aria-label="Sector times">
+        <li><span>S1</span><b>–</b></li><li><span>S2</span><b>–</b></li><li><span>S3</span><b>–</b></li>
+      </ol>
+      <p id="split" class="split" role="status" hidden></p>
+    </section>
+
+    <p id="status" class="status" role="status" hidden></p>
+    <div id="countdown" class="countdown" aria-live="assertive" hidden></div>
+
+    <section id="intro" class="intro panel" aria-labelledby="intro-title">
+      <div class="segmented" role="group" aria-label="Mode (B)">
+        <button type="button" data-mode="trial" aria-pressed="true">Time trial</button>
+        <button type="button" data-mode="battle" aria-pressed="false">Battle</button>
+      </div>
+      <h2 id="intro-title">Summit start line</h2>
+      <p class="intro-about">2.4 km down the south face, five hairpins and about 200 m of drop, in three timed sectors.</p>
+      <div class="segmented pace" role="group" aria-label="Rival pace (1, 2, 3)">
+        <button type="button" data-pace="easy" aria-pressed="false">Easy</button>
+        <button type="button" data-pace="medium" aria-pressed="true">Medium</button>
+        <button type="button" data-pace="hard" aria-pressed="false">Hard</button>
+      </div>
+      <p id="intro-best" class="intro-best"></p>
+      <p class="intro-keys"><kbd>W</kbd> or <kbd>Enter</kbd> starts the countdown · <kbd>B</kbd> battle or time trial</p>
+      <button id="start" class="primary" type="button">Start the run</button>
+    </section>
+
+    <section id="results" class="results panel" aria-labelledby="result-title" hidden>
+      <h2 id="result-title">Finish</h2>
+      <p id="result-time" class="result-time">0:00.000</p>
+      <p id="result-battle" class="result-battle" hidden></p>
+      <p id="result-delta" class="result-delta"></p>
+      <ol id="result-sectors" class="result-sectors"></ol>
+      <p id="result-best" class="result-best"></p>
+      <button id="again" class="primary" type="button">Run it again <kbd>Enter</kbd></button>
+    </section>
+
+    <section class="map panel" aria-label="Course map">
+      <canvas id="minimap" aria-label="Map of the course with your car and the ghost"></canvas>
+    </section>
+
+    <section class="course panel" aria-label="Course">
+      <div class="course-top"><span>Course</span><span id="distance">0 m</span></div>
+      <div id="progress" class="bar" aria-hidden="true"><i></i></div>
+      <dl>
+        <div><dt>Elevation</dt><dd id="elevation">0 m</dd></div>
+        <div><dt>Grade</dt><dd id="grade">0%</dd></div>
+      </dl>
+    </section>
+
+    <section class="speedo panel" aria-label="Speed and engine">
+      <div id="tach" class="tach" aria-hidden="true"><i></i></div>
+      <div class="speed-row">
+        <div class="gear"><span id="gear">1</span><small>gear</small></div>
+        <div class="speed-read"><span id="speed">0</span><small>km/h</small></div>
+      </div>
+    </section>
+
+    <div class="keyboard" aria-hidden="true">
+      <span><kbd>W</kbd> Throttle</span><span><kbd>S</kbd> Brake</span><span><kbd>A</kbd><kbd>D</kbd> Steer</span>
+      <span><kbd>Space</kbd> Handbrake</span><span><kbd>R</kbd> Recover</span><span><kbd>⇧</kbd><kbd>R</kbd> Restart</span>
+      <span><kbd>N</kbd><kbd>F</kbd><kbd>M</kbd> Night, mist, sound</span><span><kbd>H</kbd> All keys</span>
+    </div>
+
+    <div class="touch" aria-label="Touch driving controls">
+      <div class="touch-group" role="group" aria-label="Steer">
+        <button type="button" data-hold="KeyA" aria-label="Steer left">◀</button>
+        <button type="button" data-hold="KeyD" aria-label="Steer right">▶</button>
+      </div>
+      <div class="touch-group" role="group" aria-label="Pedals">
+        <button type="button" data-hold="Space" aria-label="Handbrake">HB</button>
+        <button type="button" data-hold="KeyS" aria-label="Brake">Brake</button>
+        <button type="button" data-hold="KeyW" aria-label="Throttle">Gas</button>
+      </div>
+    </div>
+
+    <dialog id="controls">
+      <h2>Driving controls</h2>
+      <p>Drive the AE86 from the summit start line down to the finish at the foot of the pass, against the clock. The run is split into three sectors: the summit, the hairpins and the foothills. Your best run is saved in this browser and comes back as a red ghost car, and the delta under the clock shows how far ahead or behind it you are.</p>
+      <p>Gravity pulls you along the slope, so brake before the hairpins. Guardrails and cut walls line much of the road, and they hurt.</p>
+      <p>Push past the tyres' grip and the car slides. The handbrake swings the rear out; hold the wheel and the throttle to keep a drift going, and steer the other way to catch it.</p>
+      <p>In a battle the rival lines up beside you in the red Crimson GT. It drives the same car model you do, on Easy, Medium or Hard, and it will try to pass. The figure under the clock becomes the gap to it.</p>
+      <dl>
+        <div><dt><kbd>W</kbd> or <kbd>↑</kbd></dt><dd>Throttle</dd></div>
+        <div><dt><kbd>S</kbd> or <kbd>↓</kbd></dt><dd>Brake, then reverse</dd></div>
+        <div><dt><kbd>A</kbd> <kbd>D</kbd> or <kbd>←</kbd> <kbd>→</kbd></dt><dd>Steer</dd></div>
+        <div><dt><kbd>Space</kbd></dt><dd>Handbrake</dd></div>
+        <div><dt><kbd>W</kbd> or <kbd>Enter</kbd></dt><dd>Start the countdown</dd></div>
+        <div><dt><kbd>R</kbd></dt><dd>Back onto the road</dd></div>
+        <div><dt><kbd>Shift</kbd> <kbd>R</kbd></dt><dd>Restart at the summit</dd></div>
+        <div><dt><kbd>Enter</kbd> after the finish</dt><dd>Run it again</dd></div>
+        <div><dt><kbd>B</kbd> on the line</dt><dd>Battle or time trial</dd></div>
+        <div><dt><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> on the line</dt><dd>Rival: easy, medium, hard</dd></div>
+        <div><dt><kbd>G</kbd></dt><dd>Ghost on or off</dd></div>
+        <div><dt><kbd>N</kbd></dt><dd>Night or day</dd></div>
+        <div><dt><kbd>F</kbd></dt><dd>Mist on or off</dd></div>
+        <div><dt><kbd>M</kbd></dt><dd>Sound on or off</dd></div>
+        <div><dt><kbd>P</kbd></dt><dd>Pause or resume</dd></div>
+      </dl>
+      <form method="dialog"><button class="primary">Back to the road</button></form>
+    </dialog>
+  </main>
+</body>
+</html>
