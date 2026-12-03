@@ -669,13 +669,14 @@ body[data-scene="garage"] .vignette, body[data-scene="zoom"] .vignette { opacity
 }
 .garage-panel .segmented, .garage-panel .segmented.pace { margin: 0; }
 /* The panel keeps one height in both modes, so the car above it never moves: the rival's pace
-   (battle) and the course summary (time trial) share one slot, and the line under it always
-   has room for two lines. */
+   (battle) and the ghost switch (time trial, where the ghost runs) share one slot, and the
+   line under it always has room for two lines. */
 .garage-slot { display: grid; align-items: center; justify-items: center; }
 .garage-slot > * { grid-area: 1 / 1; }
-.garage-about { margin: 0; font-size: 12px; color: var(--muted); }
 .garage:not([data-mode="battle"]) .garage-slot .pace,
-.garage[data-mode="battle"] .garage-about { visibility: hidden; }
+.garage[data-mode="battle"] .ghost-choice { visibility: hidden; }
+.intro .ghost-choice { margin: 10px auto 0; }
+.intro[data-mode="battle"] .ghost-choice { display: none; }
 .garage-best { display: flex; align-items: center; justify-content: center; min-height: 2.8em; margin: 0; font-size: 13px; line-height: 1.4; color: var(--accent); font-weight: 600; }
 .garage-music { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 10px; font-size: 12px; color: var(--muted); }
 .garage-music-label { display: flex; align-items: center; gap: 6px; max-width: 170px; }

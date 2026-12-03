@@ -446,7 +446,13 @@
     }
     for (const button of document.querySelectorAll("[data-mode]")) button.setAttribute("aria-pressed", String(button.dataset.mode === settings.mode));
     for (const button of document.querySelectorAll("[data-pace]")) button.setAttribute("aria-pressed", String(button.dataset.pace === settings.pace));
+    for (const button of document.querySelectorAll("[data-ghost]")) button.setAttribute("aria-pressed", String((button.dataset.ghost === "on") === ghostOn));
     document.body.dataset.night = settings.night ? "yes" : "";
+  }
+
+  // The ghost of your best run, on or off: G, or the Ghost buttons on the garage and start panels.
+  function setGhost(on) {
+    if (ghostOn !== on) toggleGhost();
   }
 
   function toggleGhost() {
@@ -454,6 +460,7 @@
     try { storage?.setItem("kasumi-pass/ghost", ghostOn ? "on" : "off"); } catch {}
     flash(best ? (ghostOn ? "Ghost on" : "Ghost off") : "No ghost yet · finish a run first", 1.4);
     if (race.state === "grid") showIntro();
+    else syncToggles();
   }
 
   // Where the ghost is now: on the line before the start, then following the best run's
@@ -793,7 +800,10 @@
     // On the grid the car sits low on screen, clear of the start panel and the countdown.
     // In the garage the camera centres on the car instead, so the blown-up backdrop reaches
     // every edge of the screen; it eases down to the grid view as the camera pulls back.
-    const waiting = (race.state === "grid" || race.state === "countdown") && !garage.on;
+    // Only while the start panel is up on the line (after a restart) does the car sit low on
+    // screen, clear of the panel. Out of the garage, and through the countdown, the camera
+    // already frames the car as it will for the run, so nothing moves at the zoom's end or at GO.
+    const waiting = race.state === "grid" && !garage.on && !garage.zoom;
     const x = sx + lx, y = sy + ly - 10 - (waiting ? canvas.height * 0.25 : 0);
     const t = snap ? 1 : 1 - Math.exp(-dt * 3.4);
     camera.x = snap ? x : mix(camera.x, x, t);
@@ -1395,6 +1405,9 @@
   }
   for (const button of document.querySelectorAll("[data-pace]")) {
     button.addEventListener("click", () => { setPace(button.dataset.pace); button.blur(); });
+  }
+  for (const button of document.querySelectorAll("[data-ghost]")) {
+    button.addEventListener("click", () => { setGhost(button.dataset.ghost === "on"); button.blur(); });
   }
   syncToggles();
   setHud(settings.hud, false);

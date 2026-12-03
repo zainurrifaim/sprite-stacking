@@ -6,17 +6,17 @@
   <meta name="theme-color" content="#14201a">
   <title>Kasumi Pass</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css?v=21">
-  <script defer src="track.js?v=21"></script>
-  <script defer src="terrain.js?v=21"></script>
-  <script defer src="assets.js?v=21"></script>
-  <script defer src="car.js?v=21"></script>
-  <script defer src="race.js?v=21"></script>
-  <script defer src="rival.js?v=21"></script>
-  <script defer src="effects.js?v=21"></script>
-  <script defer src="audio.js?v=21"></script>
-  <script defer src="music.js?v=21"></script>
-  <script defer src="game.js?v=21"></script>
+  <link rel="stylesheet" href="style.css?v=22">
+  <script defer src="track.js?v=22"></script>
+  <script defer src="terrain.js?v=22"></script>
+  <script defer src="assets.js?v=22"></script>
+  <script defer src="car.js?v=22"></script>
+  <script defer src="race.js?v=22"></script>
+  <script defer src="rival.js?v=22"></script>
+  <script defer src="effects.js?v=22"></script>
+  <script defer src="audio.js?v=22"></script>
+  <script defer src="music.js?v=22"></script>
+  <script defer src="game.js?v=22"></script>
 </head>
 <body>
   <main class="pass" aria-label="Kasumi Pass downhill driving game">
@@ -66,7 +66,10 @@
             <button type="button" data-pace="medium" aria-pressed="true">Medium</button>
             <button type="button" data-pace="hard" aria-pressed="false">Hard</button>
           </div>
-          <p class="garage-about">2.4 km · 5 hairpins · 3 sectors</p>
+          <div class="segmented ghost-choice" role="group" aria-label="Ghost of your best run (G)">
+            <button type="button" data-ghost="on" aria-pressed="true">Ghost on</button>
+            <button type="button" data-ghost="off" aria-pressed="false">Ghost off</button>
+          </div>
         </div>
         <p id="garage-best" class="garage-best"></p>
         <div class="garage-music">
@@ -106,6 +109,10 @@
         <button type="button" data-pace="easy" aria-pressed="false">Easy</button>
         <button type="button" data-pace="medium" aria-pressed="true">Medium</button>
         <button type="button" data-pace="hard" aria-pressed="false">Hard</button>
+      </div>
+      <div class="segmented ghost-choice" role="group" aria-label="Ghost of your best run (G)">
+        <button type="button" data-ghost="on" aria-pressed="true">Ghost on</button>
+        <button type="button" data-ghost="off" aria-pressed="false">Ghost off</button>
       </div>
       <p id="intro-best" class="intro-best"></p>
       <p class="intro-keys"><kbd>W</kbd> or <kbd>Enter</kbd> starts the countdown · <kbd>B</kbd> battle or time trial</p>

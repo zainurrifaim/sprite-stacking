@@ -26,7 +26,7 @@ The cars load straight from their own folders, so rebuilding either one updates 
 | Enter after the finish | Run it again |
 | B on the line | Battle or time trial (remembered) |
 | 1 / 2 / 3 on the line | Rival pace: easy, medium, hard (remembered) |
-| G | Ghost on or off (remembered) |
+| G, or Ghost on / off in the garage | Ghost on or off (remembered) |
 | N | Night or day (remembered) |
 | F | Mist on or off (remembered) |
 | M | Sound on or off (remembered) |
