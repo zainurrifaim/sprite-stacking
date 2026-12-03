@@ -31,9 +31,14 @@ The cars load straight from their own folders, so rebuilding either one updates 
 | F | Mist on or off (remembered) |
 | M | Sound on or off (remembered) |
 | P | Pause or resume |
+| U | Interface: full, minimal, off (remembered) |
 | H | Show controls |
 
 Night, Mist and Sound also have buttons under the title. The mode and the rival's pace are buttons on the start panel.
+
+The **HUD** button (or U) cycles how much of the interface covers the road. *Minimal* keeps the clock, the delta, the speedometer and the pedals. *Off* keeps only the pedals, plus Pause, Recover and the HUD button to bring the rest back.
+
+On phones and tablets each pedal is held for as long as a finger rests on it. Sliding onto another pedal moves the press there, so you can rock between left and right, or roll from Gas to Brake, without lifting. Drifting off a pedal's edge into empty space doesn't drop it. Long presses can't select text or open the callout menu. Touch play also gets a **Recover** button in place of R.
 
 ## Battle
 

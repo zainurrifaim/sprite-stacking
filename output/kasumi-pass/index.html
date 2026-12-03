@@ -6,16 +6,16 @@
   <meta name="theme-color" content="#14201a">
   <title>Kasumi Pass</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css?v=14">
-  <script defer src="track.js?v=14"></script>
-  <script defer src="terrain.js?v=14"></script>
-  <script defer src="assets.js?v=14"></script>
-  <script defer src="car.js?v=14"></script>
-  <script defer src="race.js?v=14"></script>
-  <script defer src="rival.js?v=14"></script>
-  <script defer src="effects.js?v=14"></script>
-  <script defer src="audio.js?v=14"></script>
-  <script defer src="game.js?v=14"></script>
+  <link rel="stylesheet" href="style.css?v=15">
+  <script defer src="track.js?v=15"></script>
+  <script defer src="terrain.js?v=15"></script>
+  <script defer src="assets.js?v=15"></script>
+  <script defer src="car.js?v=15"></script>
+  <script defer src="race.js?v=15"></script>
+  <script defer src="rival.js?v=15"></script>
+  <script defer src="effects.js?v=15"></script>
+  <script defer src="audio.js?v=15"></script>
+  <script defer src="game.js?v=15"></script>
 </head>
 <body>
   <main class="pass" aria-label="Kasumi Pass downhill driving game">
@@ -28,8 +28,10 @@
         <div><h1>Kasumi Pass</h1><p>Downhill · AE86</p></div>
       </div>
       <div class="actions">
+        <button id="recover" type="button" title="Back onto the road (R)">Recover</button>
         <button id="pause" type="button" aria-pressed="false" title="Pause or resume (P)">Pause</button>
-        <button id="help" type="button" aria-haspopup="dialog" title="Controls (H)">Controls</button>
+        <button id="hud" type="button" title="Show more or less of the interface (U)"><i class="icon-eye" aria-hidden="true"></i><span class="wide">HUD</span> <b id="hud-level">Full</b></button>
+        <button id="help" type="button" aria-haspopup="dialog" aria-label="Controls" title="Controls (H)"><span class="wide">Controls</span><span class="narrow" aria-hidden="true">?</span></button>
       </div>
     </header>
 
@@ -102,7 +104,7 @@
     <div class="keyboard" aria-hidden="true">
       <span><kbd>W</kbd> Throttle</span><span><kbd>S</kbd> Brake</span><span><kbd>A</kbd><kbd>D</kbd> Steer</span>
       <span><kbd>Space</kbd> Handbrake</span><span><kbd>R</kbd> Recover</span><span><kbd>⇧</kbd><kbd>R</kbd> Restart</span>
-      <span><kbd>N</kbd><kbd>F</kbd><kbd>M</kbd> Night, mist, sound</span><span><kbd>H</kbd> All keys</span>
+      <span><kbd>N</kbd><kbd>F</kbd><kbd>M</kbd> Night, mist, sound</span><span><kbd>U</kbd> Hide HUD</span><span><kbd>H</kbd> All keys</span>
     </div>
 
     <div class="touch" aria-label="Touch driving controls">
@@ -139,6 +141,7 @@
         <div><dt><kbd>F</kbd></dt><dd>Mist on or off</dd></div>
         <div><dt><kbd>M</kbd></dt><dd>Sound on or off</dd></div>
         <div><dt><kbd>P</kbd></dt><dd>Pause or resume</dd></div>
+        <div><dt><kbd>U</kbd></dt><dd>Interface: full, minimal, off</dd></div>
       </dl>
       <form method="dialog"><button class="primary">Back to the road</button></form>
     </dialog>

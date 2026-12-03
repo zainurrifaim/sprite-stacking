@@ -17,6 +17,9 @@
   const canvas = $("world");
   const ctx = canvas.getContext("2d", {alpha: false});
   const keys = new Set();
+  // Fingers on the touch pedals: pointer id -> the button it is pressing now.
+  const touchPointers = new Map();
+  const coarse = window.matchMedia ? window.matchMedia("(pointer: coarse)") : {matches: false};
   const DRIVE_KEYS = ["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"];
 
   const CHUNK = W.CHUNK;
@@ -59,7 +62,7 @@
   const E = PassEffects;
   const S = PassAudio;
   const settings = (() => {
-    const fallback = {night: false, mist: false, sound: true, mode: "trial", pace: "medium"};
+    const fallback = {night: false, mist: false, sound: true, mode: "trial", pace: "medium", hud: "full"};
     try { return {...fallback, ...JSON.parse(storage?.getItem("kasumi-pass/settings") || "{}")}; } catch { return fallback; }
   })();
   const skids = E.createSkids(tiles);
@@ -821,8 +824,8 @@
     else if (!carReady) status = "Loading the AE86";
     else if (paused) status = "Paused";
     else if (now < flashUntil) status = flashText;
-    else if (stuck > 1.2) status = "Against the barrier · S to reverse, R to recover";
-    else if (car.offRoad > W.EDGE + 6 * M) status = "Off the road · R to recover";
+    else if (stuck > 1.2) status = coarse.matches ? "Against the barrier · hold Brake to reverse, or Recover" : "Against the barrier · S to reverse, R to recover";
+    else if (car.offRoad > W.EDGE + 6 * M) status = coarse.matches ? "Off the road · tap Recover" : "Off the road · R to recover";
     else if (Math.abs(car.slip) > 0.16 && car.speed > 7) {
       status = "Drift " + Math.round(Math.abs(car.slip) * 180 / Math.PI) + "°";
       tone = "drift";
@@ -834,13 +837,20 @@
 
   // ---- Loop and input ----------------------------------------------------------------------
 
+  // A drive key is held from the keyboard or by any finger resting on its touch button.
+  function held(code) {
+    if (keys.has(code)) return true;
+    for (const button of touchPointers.values()) if (button.dataset.hold === code) return true;
+    return false;
+  }
+
   function input() {
     return {
-      throttle: keys.has("KeyW") || keys.has("ArrowUp"),
-      brake: keys.has("KeyS") || keys.has("ArrowDown"),
-      left: keys.has("KeyA") || keys.has("ArrowLeft"),
-      right: keys.has("KeyD") || keys.has("ArrowRight"),
-      handbrake: keys.has("Space"),
+      throttle: held("KeyW") || held("ArrowUp"),
+      brake: held("KeyS") || held("ArrowDown"),
+      left: held("KeyA") || held("ArrowLeft"),
+      right: held("KeyD") || held("ArrowRight"),
+      handbrake: held("Space"),
     };
   }
 
@@ -992,6 +1002,27 @@
     return Number.isNaN(t) ? null : -(elapsed - t);
   }
 
+  // How much of the interface sits over the road: everything, just the timer and speed, or
+  // nothing but the pedals and a way back.
+  const HUD_LEVELS = ["full", "minimal", "clean"];
+  const HUD_NAMES = {full: "Full", minimal: "Minimal", clean: "Off"};
+
+  function setHud(level, announce) {
+    if (!HUD_LEVELS.includes(level)) level = "full";
+    settings.hud = level;
+    document.body.dataset.hud = level;
+    $("hud").setAttribute("aria-label", "Interface: " + HUD_NAMES[level] + " (U to change)");
+    setText($("hud-level"), HUD_NAMES[level]);
+    if (announce) {
+      saveSettings();
+      flash({full: "Full interface", minimal: "Minimal interface", clean: coarse.matches ? "Interface hidden · tap HUD to bring it back" : "Interface hidden · U brings it back"}[level], 1.6);
+    }
+  }
+
+  function cycleHud() {
+    setHud(HUD_LEVELS[(HUD_LEVELS.indexOf(settings.hud) + 1) % HUD_LEVELS.length], true);
+  }
+
   function togglePause() {
     paused = !paused;
     $("pause").textContent = paused ? "Resume" : "Pause";
@@ -1013,6 +1044,7 @@
     if (event.code === "KeyP") togglePause();
     if (event.code === "KeyR") event.shiftKey ? reset() : recover();
     if (event.code === "KeyH") $("controls").showModal();
+    if (event.code === "KeyU") cycleHud();
     if (event.code === "KeyG") toggleGhost();
     if (event.code === "KeyN") toggleSetting("night");
     if (event.code === "KeyF") toggleSetting("mist");
@@ -1028,23 +1060,70 @@
     }
   });
   window.addEventListener("keyup", event => keys.delete(event.code));
-  window.addEventListener("blur", () => keys.clear());
+  window.addEventListener("blur", () => { keys.clear(); releaseTouches(); });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) releaseTouches(); });
   window.addEventListener("resize", resize);
-  $("pause").addEventListener("click", togglePause);
+  $("pause").addEventListener("click", () => { togglePause(); $("pause").blur(); });
   $("help").addEventListener("click", () => $("controls").showModal());
-  for (const button of document.querySelectorAll("[data-hold]")) {
-    const code = button.dataset.hold;
-    const down = event => {
-      event.preventDefault();
-      keys.add(code);
-      if (code === "KeyW") startRun();
-    };
-    const up = () => keys.delete(code);
-    button.addEventListener("pointerdown", down);
-    button.addEventListener("pointerup", up);
-    button.addEventListener("pointerleave", up);
-    button.addEventListener("pointercancel", up);
+  $("hud").addEventListener("click", () => { cycleHud(); $("hud").blur(); });
+  $("recover").addEventListener("click", () => { recover(); $("recover").blur(); });
+
+  // Touch pedals. Each finger holds the button it went down on. Sliding onto another button
+  // moves the press there, so you can rock between left and right or roll from Gas to Brake
+  // without lifting. Slipping off into empty space keeps the last button held, so a press is
+  // never dropped by a finger that drifts over the edge. It ends only when the finger lifts.
+  const touchPad = document.querySelector(".touch");
+
+  function syncHeld() {
+    const pressed = new Set(touchPointers.values());
+    for (const button of touchPad.querySelectorAll("[data-hold]")) button.toggleAttribute("data-held", pressed.has(button));
   }
+
+  function pressTouch(pointerId, button) {
+    if (touchPointers.get(pointerId) === button) return;
+    touchPointers.set(pointerId, button);
+    if (button.dataset.hold === "KeyW") startRun();
+    syncHeld();
+  }
+
+  function releaseTouch(pointerId) {
+    if (touchPointers.delete(pointerId)) syncHeld();
+  }
+
+  function releaseTouches() {
+    touchPointers.clear();
+    syncHeld();
+  }
+
+  touchPad.addEventListener("pointerdown", event => {
+    const button = event.target.closest("[data-hold]");
+    if (!button) return;
+    event.preventDefault();
+    try { touchPad.setPointerCapture(event.pointerId); } catch {}
+    pressTouch(event.pointerId, button);
+  });
+  touchPad.addEventListener("pointermove", event => {
+    if (!touchPointers.has(event.pointerId)) return;
+    const under = document.elementFromPoint(event.clientX, event.clientY);
+    const button = under && under.closest && under.closest(".touch [data-hold]");
+    if (button) pressTouch(event.pointerId, button);
+  });
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+    touchPad.addEventListener(type, event => releaseTouch(event.pointerId));
+  }
+  // iOS ignores preventDefault on pointer events for its own long-press gestures (text
+  // selection, the magnifier, the callout menu) and for double-tap zoom. Cancelling the touch
+  // itself stops them, and with them the pointercancel that used to drop the gas.
+  touchPad.addEventListener("touchstart", event => event.preventDefault(), {passive: false});
+  touchPad.addEventListener("touchmove", event => event.preventDefault(), {passive: false});
+  touchPad.addEventListener("contextmenu", event => event.preventDefault());
+  // Nowhere outside the controls dialog has text worth selecting mid-run.
+  const inDialog = target => {
+    const element = target instanceof Element ? target : target && target.parentElement;
+    return !!(element && element.closest("dialog"));
+  };
+  document.addEventListener("selectstart", event => { if (!inDialog(event.target)) event.preventDefault(); });
+  document.addEventListener("contextmenu", event => { if (!inDialog(event.target)) event.preventDefault(); });
 
   $("again").addEventListener("click", () => { reset(); startRun(); });
   for (const button of document.querySelectorAll("[data-toggle]")) {
@@ -1060,6 +1139,7 @@
     button.addEventListener("click", () => { setPace(button.dataset.pace); button.blur(); });
   }
   syncToggles();
+  setHud(settings.hud, false);
   $("start").addEventListener("click", startRun);
   window.addEventListener("resize", () => { mapBase = null; });
 
