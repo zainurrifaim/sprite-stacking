@@ -30,11 +30,29 @@ The cars load straight from their own folders, so rebuilding either one updates 
 | N | Night or day (remembered) |
 | F | Mist on or off (remembered) |
 | M | Sound on or off (remembered) |
+| J | Music on or off (remembered) |
+| A / D or drag, in the garage | Turn the car |
 | P | Pause or resume |
 | U | Interface: full, minimal, off (remembered) |
 | H | Show controls |
 
 Night, Mist and Sound also have buttons under the title. The mode and the rival's pace are buttons on the start panel.
+
+## The garage
+
+The game opens in the garage: close in on the AE86 parked on the summit start line, seen from low at its front corner, with the road blurred and darkened behind it. Drag sideways to turn the car and up or down to tilt the view (A/D or the arrows also turn it). A flick keeps it spinning, and left alone it turns slowly by itself. The mode, the rival's pace and the music are chosen here.
+
+**Start** (or Enter, or W) pulls the camera back over about 1.7 seconds. The car turns to face downhill, the view settles to the driving angle, the HUD fades in and the countdown begins. The car at the end of the move is drawn exactly as the game draws it, so there is no jump. Tap or press Enter to skip the move. Reduced-motion settings shorten it to a quick cut. After a finish, **Garage** goes back to the showroom and **Run it again** goes straight to the line.
+
+The showroom car is the same 48-slice strip as in play, drawn larger, at a lower camera angle, with extra in-between slices so the layers don't separate up close (`PassAssets.car.draw`). Sprite stacking can't go fully level with the car like a street photo; the garage tilts between about 23° and 60° above the ground.
+
+## Music
+
+`music.js` plays an original eurobeat-style track composed for this game, synthesized live like the rest of the sound (no audio files): 150 BPM, octave-jumping bass, detuned-saw chord stabs, an arpeggio and a lead with an echo. It is loudest in the garage and sits under the engine during a run.
+
+**Your track** plays an audio file the player picks from their own device instead. It is kept in that browser (IndexedDB) for the next visit and is never uploaded. Commercial songs aren't bundled with the game, so this is the way to drive to a favourite one you own.
+
+## Interface levels
 
 The **HUD** button (or U) cycles how much of the interface covers the road. *Minimal* keeps the clock, the delta, the speedometer, the map and the pedals. *Off* keeps only the pedals and the HUD button that brings the rest back (plus the start and finish panels, and "Paused" if you pause). Panels only disappear between levels; nothing moves, so the pedals stay under your thumbs.
 
@@ -194,5 +212,6 @@ The scripted test driver runs the whole course in about 115 seconds without touc
 - **rival.js:** the rival's driving: lane choice, steering and speed planning at each pace.
 - **effects.js:** skid marks, tyre smoke, streetlights, the night lightmap and glows, and mist.
 - **audio.js:** the synthesized engine, tyres, road noise, impacts and beeps.
+- **music.js:** the original synthesized eurobeat track, and playing a track the player picks from their device.
 - **game.js:** chunk streaming, depth-sorted drawing, the ghost, sparks and dust, the look-ahead camera, the HUD, minimap, results and input.
 - **terrain-worker.js:** builds chunks in the background.

@@ -6,16 +6,17 @@
   <meta name="theme-color" content="#14201a">
   <title>Kasumi Pass</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css?v=17">
-  <script defer src="track.js?v=17"></script>
-  <script defer src="terrain.js?v=17"></script>
-  <script defer src="assets.js?v=17"></script>
-  <script defer src="car.js?v=17"></script>
-  <script defer src="race.js?v=17"></script>
-  <script defer src="rival.js?v=17"></script>
-  <script defer src="effects.js?v=17"></script>
-  <script defer src="audio.js?v=17"></script>
-  <script defer src="game.js?v=17"></script>
+  <link rel="stylesheet" href="style.css?v=18">
+  <script defer src="track.js?v=18"></script>
+  <script defer src="terrain.js?v=18"></script>
+  <script defer src="assets.js?v=18"></script>
+  <script defer src="car.js?v=18"></script>
+  <script defer src="race.js?v=18"></script>
+  <script defer src="rival.js?v=18"></script>
+  <script defer src="effects.js?v=18"></script>
+  <script defer src="audio.js?v=18"></script>
+  <script defer src="music.js?v=18"></script>
+  <script defer src="game.js?v=18"></script>
 </head>
 <body>
   <main class="pass" aria-label="Kasumi Pass downhill driving game">
@@ -39,7 +40,45 @@
       <button type="button" data-toggle="night" aria-pressed="false" title="Night (N)"><i class="icon-night" aria-hidden="true"></i>Night</button>
       <button type="button" data-toggle="mist" aria-pressed="false" title="Mist (F)"><i class="icon-mist" aria-hidden="true"></i>Mist</button>
       <button type="button" data-toggle="sound" aria-pressed="true" title="Sound (M)"><i class="icon-sound" aria-hidden="true"></i>Sound</button>
+      <button type="button" data-toggle="music" aria-pressed="true" title="Music (J)"><i class="icon-music" aria-hidden="true"></i>Music</button>
     </div>
+
+    <section id="garage" class="garage" aria-labelledby="garage-title">
+      <div class="garage-head">
+        <p class="garage-kicker">Kasumi Pass · Downhill</p>
+        <h2 id="garage-title">Sprinter Trueno <span>AE86</span></h2>
+        <dl class="garage-spec">
+          <div><dt>Engine</dt><dd>4A-GE 1.6 L</dd></div>
+          <div><dt>Power</dt><dd>130 PS</dd></div>
+          <div><dt>Weight</dt><dd>940 kg</dd></div>
+          <div><dt>Drive</dt><dd>Rear</dd></div>
+        </dl>
+      </div>
+      <p class="garage-hint" aria-hidden="true"><i></i>Drag to turn the car</p>
+      <div class="garage-panel panel">
+        <div class="segmented" role="group" aria-label="Mode (B)">
+          <button type="button" data-mode="trial" aria-pressed="true">Time trial</button>
+          <button type="button" data-mode="battle" aria-pressed="false">Battle</button>
+        </div>
+        <div class="segmented pace" role="group" aria-label="Rival pace (1, 2, 3)">
+          <button type="button" data-pace="easy" aria-pressed="false">Easy</button>
+          <button type="button" data-pace="medium" aria-pressed="true">Medium</button>
+          <button type="button" data-pace="hard" aria-pressed="false">Hard</button>
+        </div>
+        <p id="garage-best" class="garage-best"></p>
+        <div class="garage-music">
+          <span class="garage-music-label"><i class="icon-music" aria-hidden="true"></i><span id="music-name">Built-in eurobeat</span></span>
+          <div class="segmented" role="group" aria-label="Music">
+            <button id="music-builtin" type="button" data-music="synth" aria-pressed="true">Built-in</button>
+            <button id="music-own" type="button" data-music="file" aria-pressed="false">Your track</button>
+          </div>
+          <button id="music-pick" class="garage-link" type="button">Choose a file…</button>
+          <input id="music-file" type="file" accept="audio/*" hidden>
+        </div>
+        <button id="garage-start" class="primary garage-start" type="button" disabled>Loading the AE86…</button>
+        <p class="garage-keys"><kbd>A</kbd><kbd>D</kbd> turn · <kbd>Enter</kbd> start</p>
+      </div>
+    </section>
 
     <section class="timer panel" aria-label="Run timer">
       <span id="clock" class="clock">0:00.000</span>
@@ -77,7 +116,10 @@
       <p id="result-delta" class="result-delta"></p>
       <ol id="result-sectors" class="result-sectors"></ol>
       <p id="result-best" class="result-best"></p>
-      <button id="again" class="primary" type="button">Run it again <kbd>Enter</kbd></button>
+      <div class="result-actions">
+        <button id="garage-back" type="button">Garage</button>
+        <button id="again" class="primary" type="button">Run it again <kbd>Enter</kbd></button>
+      </div>
     </section>
 
     <section class="map panel" aria-label="Course map">
@@ -140,6 +182,8 @@
         <div><dt><kbd>N</kbd></dt><dd>Night or day</dd></div>
         <div><dt><kbd>F</kbd></dt><dd>Mist on or off</dd></div>
         <div><dt><kbd>M</kbd></dt><dd>Sound on or off</dd></div>
+        <div><dt><kbd>J</kbd></dt><dd>Music on or off</dd></div>
+        <div><dt><kbd>A</kbd> <kbd>D</kbd> or drag, in the garage</dt><dd>Turn the car</dd></div>
         <div><dt><kbd>P</kbd></dt><dd>Pause or resume</dd></div>
         <div><dt><kbd>U</kbd></dt><dd>Interface: full, minimal, off</dd></div>
       </dl>

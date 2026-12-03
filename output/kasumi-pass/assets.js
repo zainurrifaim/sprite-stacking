@@ -269,7 +269,61 @@
       return result;
     }
 
-    return {spec, load, view, shadow, ready: () => image !== null};
+    // The showroom view: the car at any size and camera angle, drawn straight onto `target`
+    // with its ground centre at (x, y). `zoom` is screen pixels per world unit, `pitch` how much
+    // the ground is squashed and `lift` how far each slice rises per unit of height, as in the
+    // world's own projection (PITCH and LIFT there). Up close, a slice rises more than a pixel
+    // above the one under it, so each is drawn again at in-between heights to close the gaps.
+    // `outline` is the dark rim's thickness in pixels; at zoom 1 with the world's pitch and lift
+    // this matches view() for a level car, so the zoom out of the showroom lands seamlessly.
+    let stage = null;
+    let rim = null;
+    function draw(target, x, y, heading, o) {
+      if (!image) return;
+      const s = spec.scale * o.zoom;
+      const step = s * o.lift * HEIGHT;
+      const reach = Math.ceil(Math.hypot(spec.w, spec.h) / 2 * s) + 2;
+      const tall = Math.ceil((spec.slices + 1) * step) + 2;
+      const pad = Math.ceil(o.outline || 0) + 2;
+      const w = (reach + pad) * 2;
+      const h = Math.ceil(reach * o.pitch) * 2 + tall + pad * 2;
+      if (!stage || stage.width < w || stage.height < h) {
+        stage = canvas(Math.max(w, stage ? stage.width : 0), Math.max(h, stage ? stage.height : 0));
+        rim = canvas(stage.width, stage.height);
+      }
+      const sc = stage.getContext("2d");
+      sc.setTransform(1, 0, 0, 1, 0, 0);
+      sc.clearRect(0, 0, w, h);
+      sc.imageSmoothingEnabled = false;
+      const ox = pad + reach, oy = pad + Math.ceil(reach * o.pitch) + tall;
+      const angle = heading - Math.PI / 2;
+      const sub = Math.max(1, Math.ceil(step));
+      for (let z = 0; z < spec.slices; z++) {
+        for (let k = 0; k < sub; k++) {
+          sc.setTransform(1, 0, 0, 1, ox, Math.round(oy - (z + k / sub) * step));
+          sc.transform(s, 0, 0, o.pitch * s, 0, 0);
+          sc.rotate(angle);
+          slice(sc, z);
+        }
+      }
+      const left = Math.round(x - ox), top = Math.round(y - oy);
+      const line = Math.round(o.outline || 0);
+      if (line > 0) {
+        const rc = rim.getContext("2d");
+        rc.globalCompositeOperation = "copy";
+        rc.drawImage(stage, 0, 0);
+        rc.globalCompositeOperation = "source-in";
+        rc.fillStyle = "#141a20";
+        rc.fillRect(0, 0, w, h);
+        rc.globalCompositeOperation = "source-over";
+        for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+          target.drawImage(rim, 0, 0, w, h, left + dx * line, top + dy * line, w, h);
+        }
+      }
+      target.drawImage(stage, 0, 0, w, h, left, top, w, h);
+    }
+
+    return {spec, load, view, shadow, draw, ready: () => image !== null};
   }
 
   const car = makeStack(CARS.ae86);

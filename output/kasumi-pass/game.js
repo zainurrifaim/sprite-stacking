@@ -62,7 +62,7 @@
   const E = PassEffects;
   const S = PassAudio;
   const settings = (() => {
-    const fallback = {night: false, mist: false, sound: true, mode: "trial", pace: "medium", hud: "full"};
+    const fallback = {night: false, mist: false, sound: true, music: true, mode: "trial", pace: "medium", hud: "full"};
     try { return {...fallback, ...JSON.parse(storage?.getItem("kasumi-pass/settings") || "{}")}; } catch { return fallback; }
   })();
   const skids = E.createSkids(tiles);
@@ -88,6 +88,20 @@
   const skidsRival = E.createSkids(tiles);
   const smokeRival = E.createSmoke();
   const battle = () => settings.mode === "battle";
+
+  // The garage: the game opens close in on the AE86 parked on the start line, seen from low
+  // at its front corner. Drag to turn it (A/D or the arrows too); left alone it turns slowly by
+  // itself. Start pulls the camera back to the driving view and the countdown begins.
+  const M_ = PassMusic;
+  const reducedMotion = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : {matches: false};
+  // Camera elevation above the ground, in radians. The world is drawn from asin(PITCH), about
+  // 49°; the garage starts lower, nearer the photo-shoot angle, and can be tilted in this range.
+  const WORLD_ELEV = Math.asin(W.PITCH);
+  const ELEV_RANGE = [0.4, 1.05];
+  // Projected height per unit for an elevation, scaled so WORLD_ELEV gives the world's LIFT.
+  const LIFT_K = W.LIFT / Math.cos(WORLD_ELEV);
+  const garage = {on: true, yaw: 0.6, yawVel: 0, elev: 0.55, idle: 0, drag: null, zoom: null};
+  const backdrop = {sharp: A.canvas(1, 1), soft: A.canvas(1, 1)};
 
   // Guardrail pieces, bucketed by chunk so only nearby ones are drawn.
   const rails = new Map();
@@ -140,17 +154,197 @@
   const PACE_TIMES = {easy: "about 2:06", medium: "about 1:58", hard: "about 1:54"};
 
   function showIntro() {
-    $("intro").hidden = false;
+    // In the garage (or on the way out of it) the garage panel stands in for the start panel.
+    $("intro").hidden = garage.on || !!garage.zoom;
     $("intro").dataset.mode = settings.mode;
+    $("garage").dataset.mode = settings.mode;
+    let line;
     if (battle()) {
       setText($("intro-title"), "Touge battle");
-      setText($("intro-best"), `Rival: Crimson GT on ${V.PACES[settings.pace].name} · clean runs ${PACE_TIMES[settings.pace]}`);
+      line = `Rival: Crimson GT on ${V.PACES[settings.pace].name} · clean runs ${PACE_TIMES[settings.pace]}`;
     } else {
       setText($("intro-title"), "Summit start line");
-      setText($("intro-best"), best ? "Best " + R.format(best.time) + (ghostOn ? " · its ghost runs with you" : "") :
-        "No time set yet · your first finish becomes the ghost to beat");
+      line = best ? "Best " + R.format(best.time) + (ghostOn ? " · its ghost runs with you" : "") :
+        "No time set yet · your first finish becomes the ghost to beat";
     }
+    setText($("intro-best"), line);
+    setText($("garage-best"), line);
     syncToggles();
+  }
+
+  // ---- Garage ------------------------------------------------------------------------------
+
+  function enterGarage() {
+    garage.on = true;
+    garage.zoom = null;
+    garage.idle = 0;
+    garage.yawVel = 0;
+    document.body.dataset.scene = "garage";
+    $("garage").hidden = false;
+    $("intro").hidden = true;
+    $("countdown").hidden = true;
+  }
+
+  // Start from the garage: the camera pulls back to the driving view, then the countdown runs.
+  function beginZoom() {
+    if (!carReady || !garage.on) return;
+    garage.on = false;
+    garage.drag = null;
+    garage.zoom = {t: 0, yaw: garage.yaw, elev: garage.elev, duration: reducedMotion.matches ? 0.35 : 1.7};
+    document.body.dataset.scene = "zoom";
+    $("garage").hidden = true;
+  }
+
+  function endZoom() {
+    garage.zoom = null;
+    document.body.dataset.scene = "";
+    startRun();
+  }
+
+  // Turning the car by drag, keys, its own momentum, or slowly by itself when left alone.
+  function updateGarage(dt) {
+    if (garage.zoom) {
+      garage.zoom.t += dt / garage.zoom.duration;
+      // The HUD fades in over the last part of the move.
+      if (garage.zoom.t > 0.7 && document.body.dataset.scene === "zoom") document.body.dataset.scene = "";
+      if (garage.zoom.t >= 1) endZoom();
+      return;
+    }
+    if (!garage.on) return;
+    const turn = (held("KeyD") || held("ArrowRight") ? 1 : 0) - (held("KeyA") || held("ArrowLeft") ? 1 : 0);
+    if (turn) {
+      garage.yawVel = turn * 1.8;
+      garage.idle = 0;
+    }
+    if (garage.drag) garage.idle = 0;
+    else {
+      garage.idle += dt;
+      // Momentum dies away, then the slow showroom turn takes over.
+      const auto = garage.idle > 2.5 ? Math.min(1, (garage.idle - 2.5) / 1.5) * 0.32 : 0;
+      garage.yawVel = turn ? garage.yawVel : mix(garage.yawVel, auto, 1 - Math.exp(-dt * 2.2));
+      garage.yaw += garage.yawVel * dt;
+    }
+  }
+
+  // Where the car stands in the garage and how big: centred in the space the title and the
+  // start panel leave free, as large as fits at any angle. In canvas pixels.
+  function measureGarage() {
+    const box = canvas.getBoundingClientRect();
+    const head = document.querySelector(".garage-head").getBoundingClientRect();
+    const panel = document.querySelector(".garage-panel").getBoundingClientRect();
+    const hint = document.querySelector(".garage-hint").getBoundingClientRect();
+    const beside = panel.top < box.top + box.height * 0.5;
+    const left = beside ? Math.max(0, head.left - 40) : 0;
+    const right = beside ? panel.left - 12 : box.width;
+    const top = head.bottom + 6;
+    const bottom = (beside ? hint.top : Math.min(panel.top, hint.top)) - 4;
+    const w = Math.max(40, right - left) / scale, h = Math.max(40, bottom - top) / scale;
+    const spec = A.car.spec;
+    const length = spec.h * spec.scale;
+    // At the garage's tilt the car is `length` wide side-on, and about `tall` from roof to
+    // nose when it points at the camera.
+    const pitch = Math.sin(garage.elev), lift = Math.cos(garage.elev) * LIFT_K;
+    const rise = spec.slices * spec.scale * lift * 1.3;
+    const tall = length * pitch + rise;
+    const zoom = clamp(Math.min(w * 0.78 / length, h * 0.86 / tall), 1.6, 9);
+    // The ground centre sits a little below the middle, since the body rises above it.
+    return {zoom, x: (left + right) / 2 / scale, y: (top + bottom) / 2 / scale + rise * zoom * 0.5};
+  }
+
+  const ease = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  const turnBetween = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+
+  // Draw the garage over a finished world frame (drawn without the car): the world blown up
+  // around the car, softened and darkened, then the car itself at showroom size. `u` runs from
+  // 0 (the garage) to 1 (the driving view), where everything matches the normal frame.
+  function drawGarage(frame) {
+    const u = garage.zoom ? ease(clamp(garage.zoom.t, 0, 1)) : 0;
+    const W_ = canvas.width, H_ = canvas.height;
+    const spec = A.car.spec;
+    const length = spec.h * spec.scale;
+    if (garage.on || !garage.home) garage.home = measureGarage();
+    const home = garage.home;
+    const zoom = Math.pow(home.zoom, 1 - u);
+    const carX = car.x + frame.ox, carY = W.groundY(car.y, car.z) + frame.oy;
+    const ax = mix(home.x, carX, u), ay = mix(home.y, carY, u);
+
+    // The world around the car, blown up. A copy shrunk to a quarter and stretched back with
+    // smoothing gives the soft, out-of-focus version, which fades as the camera pulls back.
+    for (const c of [backdrop.sharp]) {
+      if (c.width !== W_ || c.height !== H_) { c.width = W_; c.height = H_; }
+    }
+    const sharp = backdrop.sharp.getContext("2d");
+    sharp.drawImage(canvas, 0, 0);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = "#0b1310";
+    ctx.fillRect(0, 0, W_, H_);
+    const dx = ax - zoom * carX, dy = ay - zoom * carY;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(backdrop.sharp, dx, dy, W_ * zoom, H_ * zoom);
+    if (u < 0.98) {
+      const sw = Math.max(1, Math.round(W_ / 5)), sh = Math.max(1, Math.round(H_ / 5));
+      if (backdrop.soft.width !== sw || backdrop.soft.height !== sh) { backdrop.soft.width = sw; backdrop.soft.height = sh; }
+      const soft = backdrop.soft.getContext("2d");
+      soft.imageSmoothingEnabled = true;
+      soft.drawImage(canvas, 0, 0, sw, sh);
+      ctx.imageSmoothingEnabled = true;
+      ctx.globalAlpha = 1 - u;
+      ctx.drawImage(backdrop.soft, 0, 0, W_, H_);
+      ctx.globalAlpha = 1;
+      ctx.imageSmoothingEnabled = false;
+      // Darken toward the edges, with a pool of light where the car stands.
+      const dim = 1 - u;
+      const light = ctx.createRadialGradient(ax, ay - length * zoom * 0.1, 0, ax, ay, Math.max(W_, H_) * 0.75);
+      light.addColorStop(0, `rgba(255, 240, 214, ${0.08 * dim})`);
+      light.addColorStop(0.3, `rgba(8, 13, 10, ${0.18 * dim})`);
+      light.addColorStop(1, `rgba(4, 8, 6, ${0.62 * dim})`);
+      ctx.fillStyle = light;
+      ctx.fillRect(0, 0, W_, H_);
+    }
+    if (!carReady) return;
+
+    const yaw = garage.zoom ? garage.zoom.yaw + turnBetween(garage.zoom.yaw, car.heading) * u : garage.yaw;
+    const elev = garage.zoom ? mix(garage.zoom.elev, WORLD_ELEV, u) : garage.elev;
+    const pitch = Math.sin(elev), lift = Math.cos(elev) * LIFT_K;
+    // A soft shadow under the car, which hands over to the world's own shadow at the end.
+    ctx.globalAlpha = 0.5 * (1 - u) + 0.42 * u;
+    if (u < 1) {
+      ctx.fillStyle = "#050806";
+      ctx.beginPath();
+      ctx.ellipse(ax, ay + 2, length * zoom * 0.56, Math.max(2, length * zoom * 0.56 * pitch * 0.62), 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    A.car.draw(ctx, ax, ay, yaw, {zoom, pitch, lift, outline: Math.max(1, Math.round(zoom * 0.35))});
+  }
+
+  // Dragging on the road turns the car (side to side) and tilts the camera (up and down).
+  canvas.addEventListener("pointerdown", event => {
+    if (garage.zoom) { garage.zoom.t = Math.max(garage.zoom.t, 1); return; }
+    if (!garage.on) return;
+    garage.drag = {id: event.pointerId, x: event.clientX, y: event.clientY, t: event.timeStamp};
+    garage.yawVel = 0;
+    try { canvas.setPointerCapture(event.pointerId); } catch {}
+  });
+  canvas.addEventListener("pointermove", event => {
+    const drag = garage.drag;
+    if (!drag || drag.id !== event.pointerId) return;
+    const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+    const dt = Math.max(0.008, (event.timeStamp - drag.t) / 1000);
+    const turn = -dx * 0.011;
+    garage.yaw += turn;
+    garage.yawVel = mix(garage.yawVel, turn / dt, 0.5);
+    garage.elev = clamp(garage.elev + dy * 0.004, ELEV_RANGE[0], ELEV_RANGE[1]);
+    Object.assign(drag, {x: event.clientX, y: event.clientY, t: event.timeStamp});
+  });
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+    canvas.addEventListener(type, event => {
+      if (!garage.drag || garage.drag.id !== event.pointerId) return;
+      // A flick keeps turning; a drag that stopped before letting go doesn't.
+      if (event.timeStamp - garage.drag.t > 80) garage.yawVel = 0;
+      garage.yawVel = clamp(garage.yawVel, -9, 9);
+      garage.drag = null;
+    });
   }
 
   // Mode and pace can only change on the grid; the cars line up again for the new choice.
@@ -170,7 +364,8 @@
 
   // Start the countdown from the grid.
   function startRun() {
-    if (!carReady || race.state !== "grid") return;
+    if (garage.on) { beginZoom(); return; }
+    if (garage.zoom || !carReady || race.state !== "grid") return;
     R.startCountdown(race);
     $("intro").hidden = true;
     lastHud = 0;
@@ -196,8 +391,13 @@
       S.unlock();
       S.setMuted(!settings.sound);
     }
+    if (name === "music") {
+      S.unlock();
+      M_.setEnabled(settings.music);
+    }
     syncToggles();
-    const labels = {night: ["Night", "Day"], mist: ["Mist rolls in", "Mist clears"], sound: ["Sound on", "Sound off"]};
+    const labels = {night: ["Night", "Day"], mist: ["Mist rolls in", "Mist clears"], sound: ["Sound on", "Sound off"],
+      music: ["Music on", "Music off"]};
     flash(labels[name][settings[name] ? 0 : 1], 1.2);
   }
 
@@ -615,7 +815,9 @@
     }
     const carSy = W.groundY(car.y, car.z);
     let carBox = null;
-    if (carReady) {
+    // In the garage the car is drawn separately, at showroom size, over this frame.
+    const ownCar = carReady && !garage.on && !garage.zoom;
+    if (ownCar) {
       const view = A.car.view(car.heading, car.lean, car.grade);
       carBox = {x: car.x - view.ox, y: carSy - view.oy, w: view.image.width, h: view.image.height};
       items.push({y: car.y, kind: 2, view});
@@ -637,7 +839,7 @@
     ctx.globalAlpha = 0.34;
     for (const it of items) if (it.kind === 0) drawSprite(it.prop.sprite.shadow, it.prop.x, it.sy);
     ctx.globalAlpha = 0.42;
-    if (carReady) drawSprite(A.car.shadow(car.heading), car.x, carSy);
+    if (ownCar) drawSprite(A.car.shadow(car.heading), car.x, carSy);
     if (showRival) drawSprite(A.ghost.shadow(rival.heading), rival.x, rivalSy);
     ctx.globalAlpha = 1;
 
@@ -685,6 +887,7 @@
       drawParticles("sparks");
       ctx.globalCompositeOperation = "source-over";
     } else drawParticles("sparks");
+    return {ox, oy};
   }
 
   // ---- Minimap ------------------------------------------------------------------------------
@@ -930,9 +1133,13 @@
       }
       follow(dt);
     }
+    updateGarage(dt);
     S.update(car, input(), !paused && carReady && !document.hidden);
+    M_.setLevel(document.hidden ? 0 : garage.on || garage.zoom ? 0.6 : paused ? 0.18 :
+      race.state === "running" ? 0.3 : 0.42);
     updateChunks();
-    drawFrame();
+    const frame = drawFrame();
+    if (garage.on || garage.zoom) drawGarage(frame);
     drawHud(now);
     requestAnimationFrame(tick);
   }
@@ -1050,13 +1257,15 @@
     if (event.code === "KeyN") toggleSetting("night");
     if (event.code === "KeyF") toggleSetting("mist");
     if (event.code === "KeyM") toggleSetting("sound");
+    if (event.code === "KeyJ") toggleSetting("music");
     if (event.code === "KeyB") setMode(battle() ? "trial" : "battle");
     if (event.code === "Digit1") setPace("easy");
     if (event.code === "Digit2") setPace("medium");
     if (event.code === "Digit3") setPace("hard");
     if (event.code === "Enter" || event.code === "NumpadEnter") {
       event.preventDefault();
-      if (race.state === "finished") { reset(); startRun(); }
+      if (garage.zoom) garage.zoom.t = Math.max(garage.zoom.t, 1);
+      else if (race.state === "finished") { reset(); startRun(); }
       else startRun();
     }
   });
@@ -1142,19 +1351,59 @@
   syncToggles();
   setHud(settings.hud, false);
   $("start").addEventListener("click", startRun);
+  $("garage-start").addEventListener("click", () => { beginZoom(); $("garage-start").blur(); });
+  $("garage-back").addEventListener("click", () => { reset(); enterGarage(); $("garage-back").blur(); });
   window.addEventListener("resize", () => { mapBase = null; });
+
+  // Music: the built-in eurobeat track, or a file the player picks from their own device.
+  function syncMusic() {
+    const info = M_.info();
+    for (const button of document.querySelectorAll("[data-music]")) {
+      button.setAttribute("aria-pressed", String(button.dataset.music === info.source));
+    }
+    setText($("music-name"), info.source === "file" ? info.name : "Built-in eurobeat");
+  }
+  M_.setEnabled(settings.music);
+  M_.onChange(syncMusic);
+  $("music-pick").addEventListener("click", () => $("music-file").click());
+  $("music-file").addEventListener("change", () => {
+    const file = $("music-file").files[0];
+    $("music-file").value = "";
+    if (!file) return;
+    M_.useFile(file).then(() => {
+      if (!settings.music) toggleSetting("music");
+      flash("Playing " + file.name, 1.8);
+    }, () => flash("That file can't be played here", 2));
+  });
+  $("music-builtin").addEventListener("click", () => { M_.useBuiltIn(); $("music-builtin").blur(); });
+  // "Your track" plays the stored file, or asks for one if there isn't one yet.
+  $("music-own").addEventListener("click", () => {
+    if (!M_.useOwn()) $("music-file").click();
+    $("music-own").blur();
+  });
+  M_.restore();
+  syncMusic();
 
   resize();
   reset();
+  enterGarage();
   startWorkers();
-  A.car.load().then(() => { carReady = true; lastHud = 0; }, error => { loadError = error.message; });
+  A.car.load().then(() => {
+    carReady = true;
+    lastHud = 0;
+    $("garage-start").disabled = false;
+    setText($("garage-start"), "Start");
+  }, error => { loadError = error.message; setText($("garage-start"), "Can't load the car"); });
   // Without the red car's strip there is simply no ghost; the run still works.
   A.ghost.load().then(() => { ghostReady = true; }, () => {});
   requestAnimationFrame(tick);
 
   // A small handle for testing from the console.
   window.KasumiPass = {
-    car, rival, camera, tiles, particles, settings, skids, smoke, night,
+    car, rival, camera, tiles, particles, settings, skids, smoke, night, garage, enterGarage,
+    music: M_,
+    // Time to draw one garage frame (world plus showroom), in ms, for checking its cost.
+    timeGarage: () => { const t = performance.now(); drawGarage(drawFrame()); return performance.now() - t; },
     get rivalFinish() { return rivalFinish; },
     setMode, setPace,
     toggle: toggleSetting,

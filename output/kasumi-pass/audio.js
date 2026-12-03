@@ -22,6 +22,8 @@
   let volume = 0.7;
   let lastGear = 1;
   let meter = null;
+  let limiter = null;
+  const readyHooks = [];
 
   // Output level (RMS, 0 to 1), for checking that sound is actually being made.
   function level() {
@@ -63,7 +65,7 @@
   function build() {
     master = ctx.createGain();
     master.gain.value = muted ? 0 : volume;
-    const limiter = ctx.createDynamicsCompressor();
+    limiter = ctx.createDynamicsCompressor();
     master.connect(limiter);
     limiter.connect(ctx.destination);
     meter = ctx.createAnalyser();
@@ -142,6 +144,15 @@
     road.connect(master);
 
     parts = {engine, filter, oscs, intake, intakeFilter, squeal, tone, road, roadFilter};
+    for (const hook of readyHooks.splice(0)) hook(ctx, limiter, noise);
+  }
+
+  // For the music (music.js): called with the context, the output bus (after the sound
+  // switch, so the Sound toggle doesn't silence the music) and a noise buffer, once audio
+  // is unlocked.
+  function onReady(hook) {
+    if (ctx && limiter) hook(ctx, limiter, noise);
+    else readyHooks.push(hook);
   }
 
   function unlock() {
@@ -244,5 +255,5 @@
     return ctx ? ctx.state : "locked";
   }
 
-  root.PassAudio = {unlock, update, impact, beep, setMuted, state, level, isMuted: () => muted};
+  root.PassAudio = {unlock, update, impact, beep, setMuted, state, level, onReady, isMuted: () => muted};
 })(globalThis);
