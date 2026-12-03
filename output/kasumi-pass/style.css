@@ -1,0 +1,735 @@
+:root {
+  color-scheme: dark;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  color: #eef2ea;
+  background: #14201a;
+  --muted: #b2c1b3;
+  --accent: #f0b45a;
+  --line: #e8f5e64a;
+  --panel: #101a16c4;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; overflow: hidden; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible { outline: 2px solid #ffd58f; outline-offset: 3px; }
+[hidden] { display: none !important; }
+
+.pass {
+  position: relative;
+  isolation: isolate;
+  height: 100vh;
+  height: 100dvh;
+  width: 100vw;
+  overflow: hidden;
+  background: #24392c;
+  /* A game surface, not a page: no text selection, no long-press callout or magnifier, no tap
+     flash, no pinch or double-tap zoom. Any of those mid-run steals the finger off a pedal. */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+}
+.pass button { touch-action: manipulation; }
+
+#world {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  z-index: -2;
+}
+
+.vignette {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 55%, transparent 55%, #0a120e8c 100%),
+    linear-gradient(180deg, #0b14104d 0, transparent 18%, transparent 82%, #0a120e66 100%);
+}
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  backdrop-filter: blur(3px);
+}
+
+.topbar {
+  position: absolute;
+  top: 18px;
+  left: 22px;
+  right: 22px;
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 14px;
+}
+
+.brand { display: flex; align-items: center; gap: 12px; text-shadow: 0 2px 4px #08110c; }
+.brand h1 { margin: 0; color: #fff6e2; font-size: clamp(20px, 2.3vw, 30px); line-height: 1; letter-spacing: -0.03em; font-weight: 700; }
+.brand p { margin: 6px 0 0; font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase; color: #d9e6d6; }
+.brand-mark { display: grid; place-items: center; flex: 0 0 40px; height: 40px; border: 1px solid #f3e2bf8a; border-radius: 5px; background: #13201ab0; }
+.brand-mark i { width: 22px; height: 16px; background: var(--accent); clip-path: polygon(0 100%, 38% 18%, 55% 52%, 72% 0, 100% 100%); }
+
+.actions { display: flex; gap: 8px; }
+.actions button, .primary {
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: #13201ad0;
+  padding: 7px 14px;
+  font-size: 13px;
+}
+.actions button:hover { background: #22352bd8; }
+.actions button { display: inline-flex; align-items: center; gap: 6px; }
+#hud b { font-weight: 600; color: var(--accent); }
+.icon-eye { width: 14px; height: 9px; flex: none; background: currentColor; clip-path: ellipse(50% 50% at 50% 50%); position: relative; }
+.icon-eye::after { content: ""; position: absolute; inset: 2px 5px; border-radius: 50%; background: #13201a; }
+#recover { display: none; }
+.actions .narrow { display: none; }
+.primary { background: var(--accent); color: #1d1408; border-color: transparent; font-weight: 600; }
+
+.status {
+  position: absolute;
+  top: 132px;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: #101a16d8;
+  border: 1px solid var(--line);
+  font-size: 13px;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.status[data-tone="drift"] {
+  color: #1d1408;
+  background: var(--accent);
+  border-color: transparent;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Atmosphere toggles ---- */
+.toggles {
+  position: absolute;
+  top: 70px;
+  left: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.toggles button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 86px;
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #101a16b8;
+  font-size: 12px;
+  color: var(--muted);
+}
+.toggles button:hover { background: #22352bd8; }
+.toggles button[aria-pressed="true"] { color: #1d1408; background: var(--accent); border-color: transparent; font-weight: 600; }
+.toggles i { width: 11px; height: 11px; flex: none; background: currentColor; }
+.icon-night { clip-path: path("M7 0a6 6 0 1 0 4 10A5 5 0 0 1 7 0z"); }
+.icon-mist { clip-path: polygon(0 18%, 100% 18%, 100% 32%, 0 32%, 0 45%, 100% 45%, 100% 59%, 0 59%, 0 72%, 100% 72%, 100% 86%, 0 86%); }
+.icon-sound { clip-path: polygon(0 32%, 30% 32%, 65% 0, 65% 100%, 30% 68%, 0 68%); }
+
+/* ---- Run timer ---- */
+.timer {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 228px;
+  padding: 8px 16px 9px;
+  text-align: center;
+}
+.clock {
+  display: block;
+  font: 700 30px/1 ui-monospace, Consolas, monospace;
+  color: #fff6e2;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+.clock[data-state="grid"], .clock[data-state="countdown"] { color: #fff6e280; }
+.clock[data-state="finished"] { color: var(--accent); }
+.timer-sub {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.delta { font: 700 12px ui-monospace, Consolas, monospace; }
+[data-sign="ahead"] { color: #8be08f; }
+[data-sign="behind"] { color: #ff8a7a; }
+.sectors {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  margin: 7px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.sectors li {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: #ffffff10;
+  font-size: 11px;
+}
+.sectors span { color: var(--muted); }
+.sectors b { font: 600 11px ui-monospace, Consolas, monospace; color: #eef2ea; }
+.sectors li[data-sign="ahead"] { box-shadow: inset 0 -2px #8be08f; }
+.sectors li[data-sign="behind"] { box-shadow: inset 0 -2px #ff8a7a; }
+.split {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: #101a16e0;
+  border: 1px solid var(--line);
+  font: 700 13px ui-monospace, Consolas, monospace;
+  white-space: nowrap;
+}
+
+.countdown {
+  position: absolute;
+  top: 27%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font: 800 clamp(64px, 11vw, 120px)/1 "Segoe UI", system-ui, sans-serif;
+  color: #fff6e2;
+  text-shadow: 0 4px 0 #0b1310, 0 0 24px #0b131099;
+  pointer-events: none;
+  animation: tick 1s ease-out infinite;
+}
+.countdown[data-go="yes"] { color: var(--accent); animation: none; }
+@keyframes tick { from { opacity: 1; transform: translate(-50%, -50%) scale(1.15); } to { opacity: 0.85; transform: translate(-50%, -50%) scale(1); } }
+
+.intro {
+  position: absolute;
+  left: 50%;
+  top: 150px;
+  transform: translateX(-50%);
+  width: min(460px, calc(100vw - 40px));
+  padding: 16px 20px;
+  text-align: center;
+}
+.intro h2 { margin: 0 0 6px; font-size: 18px; color: #fff3d6; }
+.intro p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.intro .intro-best { margin-top: 8px; color: var(--accent); font-weight: 600; }
+.intro .intro-keys { margin-top: 8px; color: #eef2ea; }
+.intro .primary { margin-top: 12px; }
+
+/* ---- Results ---- */
+.results {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -46%);
+  width: min(340px, calc(100vw - 40px));
+  padding: 18px 22px 20px;
+  text-align: center;
+}
+.results h2 { margin: 0; font-size: 13px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); }
+.results[data-best="yes"] h2 { color: var(--accent); }
+.result-time { margin: 6px 0 0; font: 700 40px/1 ui-monospace, Consolas, monospace; color: #fff6e2; font-variant-numeric: tabular-nums; }
+.result-delta { margin: 6px 0 0; min-height: 1em; font: 600 13px ui-monospace, Consolas, monospace; }
+.result-sectors { margin: 14px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.result-sectors li {
+  display: grid;
+  grid-template-columns: 1fr auto 72px;
+  gap: 10px;
+  padding: 5px 10px;
+  border-radius: 4px;
+  background: #ffffff0d;
+  font-size: 13px;
+  text-align: left;
+}
+.result-sectors span { color: var(--muted); }
+.result-sectors b, .result-sectors em { font: 600 13px ui-monospace, Consolas, monospace; font-style: normal; text-align: right; }
+.result-best { margin: 12px 0 14px; color: var(--muted); font-size: 13px; }
+.results .primary kbd { margin-left: 6px; background: #00000022; border-color: #00000040; color: inherit; }
+
+/* ---- Minimap ---- */
+.map {
+  position: absolute;
+  right: 22px;
+  top: 74px;
+  width: 104px;
+  height: 214px;
+  padding: 0;
+  overflow: hidden;
+}
+#minimap { display: block; width: 100%; height: 100%; }
+
+kbd {
+  display: inline-block;
+  min-width: 20px;
+  padding: 1px 5px;
+  border: 1px solid #e8f5e670;
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: #0d1612;
+  font: 600 11px/1.4 ui-monospace, Consolas, monospace;
+  text-align: center;
+}
+
+.bar {
+  --fill: 0;
+  height: 6px;
+  border-radius: 3px;
+  background: #ffffff1c;
+  overflow: hidden;
+}
+.bar i {
+  display: block;
+  height: 100%;
+  width: calc(var(--fill) * 100%);
+  background: linear-gradient(90deg, #f6d48d, var(--accent));
+}
+
+.course {
+  position: absolute;
+  left: 22px;
+  bottom: 22px;
+  width: 230px;
+  padding: 12px 14px;
+}
+.course-top { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 8px; letter-spacing: 0.08em; text-transform: uppercase; }
+.course-top span:last-child { color: #fff3d6; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.course dl { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 10px 0 0; }
+.course dt { font-size: 11px; color: var(--muted); }
+.course dd { margin: 2px 0 0; font: 600 15px ui-monospace, Consolas, monospace; }
+
+.speedo {
+  position: absolute;
+  right: 22px;
+  bottom: 22px;
+  width: 210px;
+  padding: 12px 16px 12px;
+}
+/* Tachometer: segmented, filling green to amber to red, with the redline marked at 7600. */
+.tach {
+  --fill: 0.11;
+  position: relative;
+  height: 9px;
+  margin-bottom: 9px;
+  background: repeating-linear-gradient(90deg, #ffffff1e 0 6px, transparent 6px 8px);
+}
+.tach i {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #8fcf86 0, #d9d36d 55%, var(--accent) 78%, #ef5b3c 93%);
+  clip-path: inset(0 calc((1 - var(--fill)) * 100%) 0 0);
+  -webkit-mask: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 8px);
+  mask: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 8px);
+}
+.tach::after {
+  content: "";
+  position: absolute;
+  left: 95%;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  background: #ef5b3c;
+}
+.tach[data-hot="yes"] i { filter: brightness(1.35); }
+.speed-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; }
+.gear { display: flex; flex-direction: column; align-items: center; line-height: 1; }
+.gear span { font: 700 30px/1 ui-monospace, Consolas, monospace; color: var(--accent); }
+.gear small { margin-top: 3px; font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.speed-read { display: flex; align-items: baseline; justify-content: flex-end; gap: 6px; }
+.speed-read span { font: 700 40px/1 ui-monospace, Consolas, monospace; color: #fff6e2; font-variant-numeric: tabular-nums; }
+.speed-read small { color: var(--muted); font-size: 12px; }
+
+.keyboard {
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 14px;
+  /* Stays between the course panel and the speedometer, wrapping rather than running under them. */
+  width: max-content;
+  max-width: calc(100vw - 2 * (22px + 230px + 18px));
+  font-size: 12px;
+  color: #dfe9dc;
+  text-shadow: 0 1px 3px #08110c;
+  white-space: nowrap;
+}
+
+.touch { display: none; }
+
+/* ---- Mode and rival pace ---- */
+.segmented {
+  display: inline-flex;
+  margin: 0 auto 10px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #0b1310a8;
+}
+.segmented button {
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  padding: 4px 12px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.segmented button[aria-pressed="true"] { background: var(--accent); color: #1d1408; font-weight: 600; }
+.segmented.pace { margin: 10px auto 0; }
+.intro:not([data-mode="battle"]) .pace { display: none; }
+.intro[data-mode="battle"] .intro-about { display: none; }
+.result-battle { margin: 6px 0 0; font: 600 13px "Segoe UI", system-ui, sans-serif; }
+
+dialog {
+  max-width: min(620px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  -webkit-user-select: text;
+  user-select: text;
+  touch-action: pan-y;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #121d18;
+  color: inherit;
+  padding: 20px 22px;
+}
+dialog::backdrop { background: #050a0880; }
+dialog h2 { margin: 0 0 8px; font-size: 18px; }
+dialog p { color: var(--muted); font-size: 14px; line-height: 1.5; }
+dialog dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 6px 22px; margin: 14px 0 18px; }
+dialog dl div { display: flex; justify-content: space-between; gap: 16px; font-size: 14px; }
+dialog dd { margin: 0; color: var(--muted); }
+
+@media (max-width: 900px) {
+  .keyboard { display: none; }
+  .course { width: 190px; }
+  .brand p { display: none; }
+}
+
+@media (max-width: 760px) {
+  .toggles button { min-width: 0; padding: 6px; font-size: 0; gap: 0; }
+}
+
+@media (max-width: 700px) {
+  .brand h1 { font-size: 18px; }
+  .brand-mark { display: none; }
+  .map { width: 78px; height: 160px; }
+  .timer { min-width: 0; }
+}
+
+/* Phones, top down: one row of buttons (the atmosphere toggles on the left, the actions on the
+   right); under it the timer (a fixed width, so sector times can't push anything) and the
+   speedometer side by side at the same height; then the map on the right. The bottom of the
+   screen is left to the pedals. */
+@media (max-width: 560px) {
+  .brand { display: none; }
+  .topbar { top: 10px; left: 10px; right: 10px; justify-content: flex-end; }
+  .actions { gap: 6px; }
+  .actions button { height: 28px; padding: 0 9px; font-size: 12px; }
+  .actions .wide { display: none; }
+  .actions .narrow { display: inline; }
+  #help { min-width: 30px; justify-content: center; }
+  .toggles { top: 10px; left: 10px; flex-direction: row; }
+  .toggles button { width: 28px; height: 28px; justify-content: center; padding: 0; }
+  /* The timer and the speedometer share a row and a height, their contents centred. */
+  .timer, .speedo {
+    top: 46px;
+    height: 88px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .timer {
+    left: 10px;
+    transform: none;
+    width: min(184px, calc(100vw - 20px - 150px - 8px));
+    min-width: 0;
+    padding: 6px 8px 7px;
+    text-align: left;
+  }
+  body[data-hud="minimal"] .timer, body[data-hud="minimal"] .speedo { height: 64px; }
+  .clock { font-size: 22px; }
+  .timer-sub { justify-content: flex-start; gap: 8px; font-size: 11px; white-space: nowrap; overflow: hidden; }
+  .sectors { margin-top: 5px; }
+  .sectors li { flex-direction: column; align-items: flex-start; gap: 0; min-width: 0; padding: 1px 4px 2px; font-size: 9px; line-height: 1.25; overflow: hidden; }
+  .sectors b { font-size: 10px; letter-spacing: -0.03em; }
+  .split { left: 0; transform: none; }
+  .speedo { bottom: auto; right: 10px; width: 150px; padding: 7px 10px 8px; }
+  .tach { flex: none; height: 7px; margin-bottom: 8px; }
+  .speed-read span { font-size: 30px; }
+  .speed-read small { font-size: 11px; }
+  .gear span { font-size: 24px; }
+  .gear small { font-size: 9px; }
+  body[data-hud="minimal"] .tach { margin-bottom: 5px; }
+  body[data-hud="minimal"] .speed-read span { font-size: 26px; }
+  body[data-hud="minimal"] .gear span { font-size: 20px; }
+  body[data-hud="minimal"] .gear small { display: none; }
+  .map { top: 142px; right: 10px; width: 64px; height: 136px; }
+  .status { top: 146px; max-width: calc(100vw - 168px); white-space: normal; text-align: center; }
+  .intro { top: 290px; width: calc(100vw - 20px); }
+  .results { width: calc(100vw - 20px); }
+  .course { display: none; }
+}
+
+@media (pointer: coarse) {
+  .intro .intro-keys { display: none; }
+}
+
+@media (max-height: 640px) and (min-width: 561px) {
+  .map { height: 170px; width: 84px; }
+  .intro { top: 124px; }
+}
+
+@media (pointer: coarse) {
+  .keyboard { display: none; }
+  /* The pedals sit at the very bottom at every interface level, so they never move under a
+     thumb. Everything else lives at the top. */
+  .touch {
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    bottom: max(20px, env(safe-area-inset-bottom));
+    display: flex;
+    justify-content: space-between;
+    pointer-events: none;
+  }
+  #recover { display: inline-flex; }
+  .touch-group { display: flex; gap: 10px; pointer-events: auto; }
+  .touch button {
+    min-width: 64px;
+    height: 64px;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: #101a16b0;
+    font-size: 16px;
+    font-weight: 600;
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    transition: transform 60ms, background-color 60ms;
+  }
+  .touch button:focus-visible { outline: none; }
+  .touch button[data-held] { background: #f0b45ad0; color: #1d1408; border-color: transparent; transform: scale(0.95); }
+}
+
+/* Tablets and landscape phones: the speedometer moves up to the top right with the map under
+   it. The course panel gives way, as on phones, since the bottom belongs to the pedals. */
+@media (pointer: coarse) {
+  .course { display: none; }
+}
+@media (pointer: coarse) and (min-width: 561px) {
+  .speedo { top: 70px; bottom: auto; width: 180px; padding: 9px 12px 10px; }
+  .speed-read span { font-size: 32px; }
+  .gear span { font-size: 26px; }
+  .map { top: 168px; }
+  .intro { top: 180px; }
+}
+/* Landscape phones: the timer takes the top left at a fixed width with the toggles under it, the
+   buttons the top right, and the speedometer and map sit side by side under the buttons. */
+@media (pointer: coarse) and (min-width: 561px) and (max-height: 500px) {
+  .brand { display: none; }
+  .topbar { top: 12px; left: 16px; right: 16px; justify-content: flex-end; }
+  .timer { top: 12px; left: 16px; transform: none; width: 200px; min-width: 0; padding: 6px 10px 7px; text-align: left; }
+  .clock { font-size: 24px; }
+  .timer-sub { justify-content: flex-start; white-space: nowrap; overflow: hidden; }
+  .sectors li { flex-direction: column; align-items: flex-start; gap: 0; min-width: 0; padding: 1px 4px 2px; font-size: 9px; line-height: 1.25; overflow: hidden; }
+  .sectors b { font-size: 10px; letter-spacing: -0.03em; }
+  .split { left: 0; transform: none; }
+  .toggles { top: 118px; left: 16px; flex-direction: row; }
+  .speedo { top: 52px; right: 16px; width: 170px; }
+  .map { top: 52px; right: calc(16px + 170px + 10px); width: 60px; height: 150px; }
+  .status { top: 60px; max-width: calc(100vw - 2 * 270px); white-space: normal; text-align: center; }
+  .intro { top: 56px; z-index: 1; width: min(420px, calc(100vw - 40px)); }
+}
+
+/* ---- Interface levels (U or the HUD button) ----
+   minimal: the clock and delta, the speedometer, the map and the pedals.
+   clean ("Off"): the pedals and the HUD button that brings the rest back, and nothing else
+   apart from the start and finish panels and the countdown. Nothing moves between levels:
+   panels only disappear. */
+body[data-hud="minimal"] .brand,
+body[data-hud="minimal"] .toggles,
+body[data-hud="minimal"] .course,
+body[data-hud="minimal"] .keyboard,
+body[data-hud="minimal"] .sectors,
+body[data-hud="minimal"] #best-line,
+body[data-hud="minimal"] #help,
+body[data-hud="clean"] .brand,
+body[data-hud="clean"] .toggles,
+body[data-hud="clean"] .course,
+body[data-hud="clean"] .map,
+body[data-hud="clean"] .keyboard,
+body[data-hud="clean"] .timer,
+body[data-hud="clean"] .speedo,
+body[data-hud="clean"] #help,
+body[data-hud="clean"] #pause,
+body[data-hud="clean"] #recover,
+body[data-hud="clean"] .status:not([data-tone="alert"]) { display: none !important; }
+body[data-hud="minimal"] .topbar,
+body[data-hud="clean"] .topbar { justify-content: flex-end; }
+body[data-hud="clean"] #hud { background: #101a1666; color: #eef2eacc; }
+body[data-hud="clean"] .touch button:not([data-held]) { background: #101a1640; color: #eef2eab3; border-color: #e8f5e62e; }
+
+@media (max-height: 560px) {
+  .intro p:not(.intro-keys):not(.intro-best) { display: none; }
+}
+
+@media (max-height: 680px) {
+  .intro .intro-keys { display: none; }
+  .intro { padding: 12px 18px; }
+}
+
+/* After the touch rules above, so phones get slightly smaller pedals with tighter margins. */
+@media (max-width: 560px) and (pointer: coarse) {
+  .touch { left: 10px; right: 10px; bottom: max(16px, env(safe-area-inset-bottom)); }
+  .touch button { min-width: 58px; height: 58px; }
+}
+
+/* ---- Garage (the opening showroom) ----
+   The game opens close in on the car. The HUD stays out of the way until the camera has pulled
+   back to the driving view, then fades in. The car itself is drawn on the canvas; this is the
+   title, the spec chips, the drag hint and the start panel around it. */
+.icon-music { clip-path: polygon(30% 0, 100% 0, 100% 62%, 92% 76%, 78% 82%, 66% 76%, 62% 64%, 70% 52%, 84% 48%, 84% 22%, 46% 22%, 46% 78%, 38% 92%, 24% 98%, 10% 92%, 6% 80%, 14% 68%, 30% 64%); }
+
+.timer, .map, .course, .speedo, .keyboard, .touch, .brand, #pause, #recover, #hud, .status { transition: opacity 0.45s ease; }
+body[data-scene="garage"] :is(.timer, .map, .course, .speedo, .keyboard, .touch, .intro, .brand, .status, #pause, #recover, #hud),
+body[data-scene="zoom"] :is(.timer, .map, .course, .speedo, .keyboard, .touch, .intro, .brand, .status, #pause, #recover, #hud) {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: none;
+}
+body[data-scene="garage"] .vignette, body[data-scene="zoom"] .vignette { opacity: 0; }
+.vignette { transition: opacity 0.6s ease; }
+
+.garage {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto auto;
+  padding: 64px 22px 22px;
+  pointer-events: none;
+}
+.garage-head { justify-self: center; text-align: center; text-shadow: 0 2px 6px #050a08; }
+.garage-kicker { margin: 0; font-size: 12px; letter-spacing: 0.24em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
+.garage-head h2 { margin: 6px 0 0; font-size: clamp(26px, 4vw, 44px); line-height: 1.05; letter-spacing: -0.02em; color: #fff6e2; }
+.garage-head h2 span { color: var(--accent); }
+.garage-spec { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 12px 0 0; text-shadow: none; }
+.garage-spec div { display: flex; gap: 6px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: #0b1310b8; font-size: 12px; }
+.garage-spec dt { color: var(--muted); }
+.garage-spec dd { margin: 0; font-weight: 600; }
+.garage-hint {
+  grid-row: 3;
+  justify-self: center;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  font-size: 12px;
+  color: #dfe9dc;
+  text-shadow: 0 1px 3px #050a08;
+  animation: hint-pulse 2.4s ease-in-out infinite;
+}
+.garage-hint i { width: 22px; height: 10px; background: currentColor; clip-path: polygon(0 50%, 28% 0, 28% 35%, 72% 35%, 72% 0, 100% 50%, 72% 100%, 72% 65%, 28% 65%, 28% 100%); }
+@keyframes hint-pulse { 50% { opacity: 0.5; } }
+.garage-panel {
+  grid-row: 4;
+  justify-self: center;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  width: min(420px, 100%);
+  padding: 14px 16px 14px;
+  text-align: center;
+  pointer-events: auto;
+}
+.garage-panel .segmented, .garage-panel .segmented.pace { margin: 0; }
+/* The panel keeps one height in both modes, so the car above it never moves: the rival's pace
+   (battle) and the ghost switch (time trial, where the ghost runs) share one slot, and the
+   line under it always has room for two lines. */
+.garage-slot { display: grid; align-items: center; justify-items: center; }
+.garage-slot > * { grid-area: 1 / 1; }
+.garage:not([data-mode="battle"]) .garage-slot .pace,
+.garage[data-mode="battle"] .ghost-choice { visibility: hidden; }
+.intro .ghost-choice { margin: 10px auto 0; }
+.intro[data-mode="battle"] .ghost-choice { display: none; }
+.garage-best { display: flex; align-items: center; justify-content: center; min-height: 2.8em; margin: 0; font-size: 13px; line-height: 1.4; color: var(--accent); font-weight: 600; }
+.garage-music { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 10px; font-size: 12px; color: var(--muted); }
+.garage-music-label { display: flex; align-items: center; gap: 6px; max-width: 170px; }
+.garage-music-label span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.garage-music-label i { width: 11px; height: 12px; flex: none; background: currentColor; }
+.garage-link { padding: 4px; border: 0; background: none; color: #eef2ea; font-size: 12px; text-decoration: underline; text-underline-offset: 3px; }
+.garage-start { width: 100%; padding: 11px 16px; font-size: 16px; }
+.garage-start:disabled { opacity: 0.6; cursor: default; }
+.garage-keys { margin: 0; font-size: 12px; color: var(--muted); }
+.garage-keys kbd + kbd { margin-left: 3px; }
+
+.result-actions { display: flex; justify-content: center; gap: 8px; }
+.result-actions #garage-back { border: 1px solid var(--line); border-radius: 5px; background: #13201ad0; padding: 7px 14px; font-size: 13px; }
+
+/* Wide screens and landscape phones: the start panel stands to the right and the car turns in
+   the space to its left. */
+@media (min-width: 600px) and (min-aspect-ratio: 4/3) {
+  .garage {
+    grid-template-columns: minmax(0, 1fr) min(340px, 40vw);
+    grid-template-rows: auto 1fr auto;
+    column-gap: 22px;
+    padding: 18px 22px 22px 130px;
+  }
+  .garage-head { grid-column: 1; grid-row: 1; }
+  .garage-hint { grid-column: 1; grid-row: 3; }
+  .garage-panel { grid-column: 2; grid-row: 1 / 4; align-self: center; width: 100%; }
+}
+
+@media (pointer: coarse) {
+  .garage-keys { display: none; }
+}
+
+/* Phones: everything a little smaller, under the top row of buttons. */
+@media (max-width: 560px) {
+  .garage { padding: 50px 10px 12px; }
+  .garage-kicker { font-size: 11px; }
+  .garage-head h2 { font-size: 26px; }
+  .garage-spec { gap: 4px; margin-top: 8px; }
+  .garage-spec div { padding: 3px 8px; font-size: 11px; }
+  .garage-panel { padding: 12px; gap: 8px; }
+}
+
+/* Short landscape screens: tighter still. With the timer hidden, the toggles take its corner. */
+@media (pointer: coarse) and (min-width: 561px) and (max-height: 500px) {
+  body[data-scene="garage"] .toggles { top: 12px; }
+}
+@media (max-height: 500px) {
+  .garage { padding-top: 12px; padding-bottom: 12px; }
+  .garage-kicker { display: none; }
+  .garage-head h2 { font-size: 22px; margin: 0; }
+  .garage-spec { margin-top: 6px; }
+  .garage-spec div { padding: 2px 8px; font-size: 11px; }
+  .garage-panel { padding: 10px 12px; gap: 7px; }
+  .garage-start { padding: 8px 14px; font-size: 15px; }
+  .garage-hint { margin-bottom: 4px; }
+}

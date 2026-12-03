@@ -1,0 +1,505 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Twin-Boom Strike Craft · 360° Pixel Art</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --page: #15222c; --panel: #233642; --edge: #415966;
+    --text: #f7eef4; --muted: #c5bfd1; --mint: #a8ffe5;
+    font: 15px/1.5 system-ui, sans-serif;
+    background: var(--page); color: var(--text);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  .viewer {
+    width: min(1200px, 100%); height: 100svh; min-height: 440px; margin: auto;
+    padding: clamp(14px, 3vw, 38px); display: grid;
+    grid-template-rows: auto minmax(280px, 1fr) auto;
+    gap: 14px;
+  }
+  header, footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  h1 { margin: 0; font-size: clamp(25px, 4vw, 37px); line-height: 1.05; letter-spacing: -.05em; }
+  .actions, .angles { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  button {
+    min-height: 44px; min-width: 44px; border: 1px solid var(--edge); border-radius: 6px;
+    background: var(--panel); color: var(--text); padding: 8px 13px;
+    font: 650 14px/1.2 system-ui, sans-serif; cursor: pointer;
+  }
+  button:hover { border-color: var(--muted); }
+  button[aria-pressed="true"] { border-color: var(--mint); color: var(--mint); }
+  :focus-visible { outline: 2px solid var(--mint); outline-offset: 3px; }
+  #booster {
+    background: var(--mint); border-color: var(--mint); color: #142f2e;
+    min-width: 135px; display: inline-flex; justify-content: space-between; align-items: center; gap: 9px;
+  }
+  #booster.firing { background: #e2fff3; border-color: #e2fff3; }
+  #booster kbd {
+    padding: 2px 6px; border-radius: 3px; background: #173b37; color: #c8ffed;
+    font-size: 12px;
+  }
+  #pulse { border-color: #a77c52; color: #ffd8a3; }
+  #beam { border-color: #9f6b9f; color: #ffc5ec; }
+  #pulse.flash { background: #ffd8a3; color: #392720; }
+  #beam.flash { background: #ffc5ec; color: #4a2842; }
+  #pulse kbd, #beam kbd { margin-left: 5px; font-size: 12px; }
+  #stage {
+    overflow: hidden; display: grid; place-items: center; position: relative;
+    border: 1px solid var(--edge); border-radius: 9px; touch-action: none;
+    cursor: grab; min-width: 0;
+    background: radial-gradient(ellipse at 50% 46%, #596771 0%, #3c505e 46%, #293d4b 100%);
+  }
+  #stage:active { cursor: grabbing; }
+  canvas { display: block; pointer-events: none; image-rendering: pixelated; }
+  #engine-status {
+    position: absolute; margin: 0; left: 14px; bottom: 13px; pointer-events: none;
+    color: var(--muted); font: 12px/1.3 ui-monospace, monospace;
+    padding: 4px 7px; background: #202235; border: 1px solid #50546b; border-radius: 3px;
+  }
+  #engine-status.firing { color: var(--mint); border-color: #468171; }
+  .angles { gap: 12px 22px; }
+  label { display: grid; grid-template-columns: auto clamp(70px, 12vw, 135px) 40px; align-items: center; column-gap: 7px; }
+  label, footer p { font-size: 13px; color: var(--muted); }
+  footer p { margin: 0; }
+  input[type="range"] { min-width: 0; margin: 0; accent-color: var(--mint); }
+  output { text-align: right; font-family: ui-monospace, monospace; color: var(--text); }
+  @media (max-width: 620px) {
+    .viewer { gap: 12px; }
+    header, footer { gap: 10px; }
+    .angles { width: 100%; }
+    button { padding-inline: 10px; }
+    #booster { min-width: 0; }
+    .actions { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+</style>
+</head>
+<body>
+<main class="viewer">
+  <header>
+    <h1>Twin-Boom Strike Craft</h1>
+    <div class="actions">
+      <button id="spin" type="button" aria-pressed="false">Auto-rotate</button>
+      <button id="booster" type="button" aria-pressed="false" aria-keyshortcuts="B">
+        Booster <kbd aria-hidden="true">B</kbd>
+      </button>
+      <button id="pulse" type="button" aria-keyshortcuts="X">
+        Pulse guns <kbd aria-hidden="true">X</kbd>
+      </button>
+      <button id="beam" type="button" aria-keyshortcuts="C">
+        Beam cannon <kbd aria-hidden="true">C</kbd>
+      </button>
+    </div>
+  </header>
+  <div id="stage" aria-label="Strike craft turntable">
+    <canvas id="view" aria-label="Rotatable pixel-art twin-boom strike craft" role="img"></canvas>
+    <p id="engine-status">Booster ready</p>
+  </div>
+  <footer>
+    <div class="angles">
+      <label>Angle <input id="bearing" type="range" min="0" max="359" step="1" value="318">
+        <output id="angle-value" for="bearing">318°</output></label>
+      <label>Tilt <input id="tilt" type="range" min="10" max="74" step="1" value="38">
+        <output id="tilt-value" for="tilt">38°</output></label>
+    </div>
+    <p>Drag to rotate or tilt. Hold <kbd>B</kbd>, <kbd>X</kbd>, or <kbd>C</kbd>.</p>
+  </footer>
+</main>
+<script>
+"use strict";
+
+const jet = /* EMBEDDED_JET */ null;
+/* SLICE_DECODER */
+
+const stage = document.getElementById("stage");
+const canvas = document.getElementById("view");
+const ctx = canvas.getContext("2d");
+const rotateButton = document.getElementById("spin");
+const boostButton = document.getElementById("booster");
+const pulseButton = document.getElementById("pulse");
+const beamButton = document.getElementById("beam");
+const engineStatus = document.getElementById("engine-status");
+const bearing = document.getElementById("bearing");
+const tilt = document.getElementById("tilt");
+const angleValue = document.getElementById("angle-value");
+const tiltValue = document.getElementById("tilt-value");
+
+const clamp = (n, low, high) => Math.min(high, Math.max(low, n));
+const turn = angle => (angle % 360 + 360) % 360;
+const pack = (r, g, b) => (255 << 24 | b << 16 | g << 8 | r) >>> 0;
+const ink = pack(19, 17, 31);
+const plasma = [
+  [pack(33, 94, 174), pack(47, 155, 221), pack(115, 214, 251)],
+  [pack(28, 121, 180), pack(54, 231, 226), pack(172, 255, 238)],
+  [pack(46, 158, 184), pack(109, 255, 223), pack(234, 255, 239)],
+];
+const spark = [pack(65, 87, 155), pack(77, 163, 216), pack(169, 243, 255)];
+const particles = [];
+// Colours distinguish the moving amber pulses from the connected magenta beam.
+const pulseColors = [pack(188, 84, 47), pack(255, 180, 75), pack(255, 244, 174)];
+const beamColors = [pack(155, 49, 141), pack(255, 105, 216), pack(255, 231, 247)];
+const originZ = jet.enginePorts[0][2];
+const ports = jet.enginePorts.map(local => ({ local, x: 0, y: 0, z: 0 }));
+const shots = [];
+const gunsHeld = new Set();
+let nextPulse = 0, nextBeam = 0, beamStart = -1, beamUntil = -1, sideIndex = 0;
+let model, image, pixels, depths, hullDepths, frameId;
+let w = 0, h = 0, scale = 0;
+let yaw = +bearing.value, elevation = +tilt.value;
+let spin = false, latched = false, held = false, drag = null;
+let dirty = true, power = 0, elapsed = 0, emitCredit = 0, serial = 0;
+let jetX = 0, jetY = 0, velocityX = 0, velocityY = 0;
+
+
+function resize() {
+  const width = stage.clientWidth;
+  const height = stage.clientHeight;
+  const nextScale = clamp(Math.floor(Math.min(width / 162, height / 121)), 1, 6);
+  const nextW = Math.max(1, Math.floor(width / nextScale));
+  const nextH = Math.max(1, Math.floor(height / nextScale));
+  if (nextW === w && nextH === h && nextScale === scale) return;
+  [w, h, scale] = [nextW, nextH, nextScale];
+  canvas.width = w;
+  canvas.height = h;
+  canvas.style.width = w * scale + "px";
+  canvas.style.height = h * scale + "px";
+  image = ctx.createImageData(w, h);
+  pixels = new Uint32Array(image.data.buffer);
+  depths = new Float32Array(w * h);
+  hullDepths = new Float32Array(w * h);
+  dirty = true;
+}
+
+function place(index, depth, color) {
+  if (depth <= depths[index]) return;
+  depths[index] = depth;
+  pixels[index] = color;
+}
+
+function drawHull(ca, sa, squash, lift) {
+  const {x, y, z, colors, ring} = model;
+  const rx = (jet.w - 1) / 2, ry = (jet.l - 1) / 2;
+  const cx = Math.floor(w / 2), cy = Math.floor(h / 2);
+  for (let i = 0; i < colors.length; i++) {
+    const lx = x[i] - rx, ly = y[i] - ry;
+    const worldX = jetX + ca * lx - sa * ly;
+    const worldY = jetY + sa * lx + ca * ly;
+    const height = z[i] - originZ;
+    const px = Math.round(cx + worldX);
+    const py = Math.round(cy + worldY * squash - height * lift);
+    if (px < 1 || px >= w - 1 || py < 1 || py >= h - 1) continue;
+    const depth = worldY * lift + height * squash;
+    const index = py * w + px;
+    const color = power > 0.02 && ring[i] ? brightRing[ring[i] - 1] : colors[i];
+    // Reuse the rig renderer's depth-biased cardinal fill for surface voxels.
+    place(index, depth, color);
+    const fringe = depth - 1.15;
+    place(index - 1, fringe, color);
+    place(index + 1, fringe, color);
+    place(index - w, fringe, color);
+    place(index + w, fringe, color);
+  }
+
+  // One outline around the resolved jet. Carry its depth into the exhaust pass.
+  hullDepths.set(depths);
+  for (let py = 1; py < h - 1; py++) {
+    const end = (py + 1) * w - 1;
+    for (let i = py * w + 1; i < end; i++) {
+      if (hullDepths[i] !== -Infinity) continue;
+      const neighbor = Math.max(hullDepths[i - 1], hullDepths[i + 1],
+                                hullDepths[i - w], hullDepths[i + w]);
+      if (neighbor !== -Infinity) place(i, neighbor - 0.45, ink);
+    }
+  }
+}
+
+function drawPlasma(x, y, z, radius, palette, squash, lift) {
+  const px = Math.floor(w / 2) + x;
+  const py = Math.floor(h / 2) + y * squash - z * lift;
+  const baseDepth = y * lift + z * squash;
+  const limit = radius * radius;
+  const xMin = Math.max(0, Math.ceil(px - radius));
+  const xMax = Math.min(w - 1, Math.floor(px + radius));
+  const yMin = Math.max(0, Math.ceil(py - radius));
+  const yMax = Math.min(h - 1, Math.floor(py + radius));
+  for (let row = yMin; row <= yMax; row++) {
+    const dy = (row - py) ** 2;
+    for (let col = xMin; col <= xMax; col++) {
+      const distance = (col - px) ** 2 + dy;
+      if (distance > limit) continue;
+      const tone = distance > limit * 0.70 ? 0 : distance > limit * 0.29 ? 1 : 2;
+      place(row * w + col, baseDepth + Math.sqrt(limit - distance), palette[tone]);
+    }
+  }
+}
+
+let brightRing = [];
+function render() {
+  const ca = Math.cos(yaw * Math.PI / 180), sa = Math.sin(yaw * Math.PI / 180);
+  const pitch = elevation * Math.PI / 180;
+  const squash = Math.sin(pitch), lift = Math.cos(pitch);
+  pixels.fill(0);
+  depths.fill(-Infinity);
+  brightRing = jet.ring.map(([r, g, b]) => {
+    const glow = Math.min(1, power * 1.72);
+    return pack(r + Math.round((158 - r) * glow), g + Math.round((255 - g) * glow),
+                b + Math.round((237 - b) * glow));
+  });
+  drawHull(ca, sa, squash, lift);
+
+  for (const p of particles) {
+    const life = 1 - p.age / p.lifetime;
+    const color = spark[life > 0.7 ? 2 : life > 0.36 ? 1 : 0];
+    const palette = [color, color, color];
+    drawPlasma(p.x, p.y, p.z, Math.max(0.74, p.radius * life), palette, squash, lift);
+  }
+  for (const port of ports) drawExhaust(port, ca, sa, squash, lift);
+  drawWeapons(squash, lift);
+  ctx.putImageData(image, 0, 0);
+}
+
+function drawExhaust(port, ca, sa, squash, lift) {
+  if (power <= 0.026) return;
+  const length = Math.sqrt(power) * (24 + 3 * Math.sin(elapsed * 34 + port.local[0]));
+  for (let distance = length; distance >= 0; distance -= 1.15) {
+    const t = distance / length;
+    const pulse = Math.sin(elapsed * 39 - distance * 0.64) * Math.min(0.62, distance * 0.08);
+    const radius = Math.max(0.68, Math.sqrt(power) * 4.1 * (1 - t) ** 0.7 + pulse);
+    const hue = t < 0.35 ? 2 : t < 0.75 ? 1 : 0;
+    drawPlasma(port.x + sa * distance, port.y - ca * distance, port.z,
+               radius, plasma[hue], squash, lift);
+  }
+  drawPlasma(port.x, port.y, port.z, 4.1 * Math.sqrt(power), plasma[2], squash, lift);
+}
+
+function muzzlePose([x, y, z], ca, sa) {
+  return { x: jetX + ca * x - sa * y, y: jetY + sa * x + ca * y, z: z - originZ };
+}
+
+function firePulse() {
+  if (elapsed < nextPulse) return;
+  nextPulse = elapsed + 0.14;
+  const ca = Math.cos(yaw * Math.PI / 180), sa = Math.sin(yaw * Math.PI / 180);
+  const local = jet.pulsePorts[sideIndex];
+  sideIndex = (sideIndex + 1) % jet.pulsePorts.length;
+  shots.push({ ...muzzlePose(local, ca, sa), local, dx: -sa, dy: ca, age: 0 });
+  dirty = true;
+}
+
+function fireBeam() {
+  if (elapsed < nextBeam) return;
+  nextBeam = elapsed + 0.66;
+  beamStart = elapsed;
+  beamUntil = elapsed + 0.25;
+  dirty = true;
+}
+
+function drawWeapons(squash, lift) {
+  const ca = Math.cos(yaw * Math.PI / 180), sa = Math.sin(yaw * Math.PI / 180);
+  for (const shot of shots) {
+    const travel = shot.age * 143;
+    for (let distance = Math.max(0, travel - 9); distance <= travel; distance += 0.85) {
+      drawPlasma(shot.x + shot.dx * distance, shot.y + shot.dy * distance, shot.z,
+                 distance > travel - 3 ? 2.2 : 1.3, pulseColors, squash, lift);
+    }
+    if (shot.age < 0.085) {
+      const muzzle = muzzlePose(shot.local, ca, sa);
+      drawPlasma(muzzle.x, muzzle.y, muzzle.z, 3.3 - 21 * shot.age, pulseColors, squash, lift);
+    }
+  }
+
+  if (elapsed >= beamUntil) return;
+  const muzzle = muzzlePose(jet.beamPort, ca, sa);
+  const length = Math.min(38, 8 + (elapsed - beamStart) * 330);
+  const intensity = clamp((beamUntil - elapsed) * 15, 0.3, 1);
+  for (let distance = length; distance >= 0; distance -= 0.8) {
+    drawPlasma(muzzle.x - sa * distance, muzzle.y + ca * distance, muzzle.z,
+               Math.max(0.78, (2.4 - distance * 0.026) * intensity), beamColors, squash, lift);
+  }
+  drawPlasma(muzzle.x, muzzle.y, muzzle.z, 2.8 + intensity * 1.1, beamColors, squash, lift);
+}
+
+function setAngles(angle, pitch) {
+  yaw = turn(angle);
+  elevation = clamp(pitch, +tilt.min, +tilt.max);
+  bearing.value = String(Math.floor(yaw));
+  tilt.value = String(Math.round(elevation));
+  angleValue.value = bearing.value + "°";
+  tiltValue.value = tilt.value + "°";
+  dirty = true;
+}
+
+function setSpin(enabled) {
+  spin = enabled;
+  rotateButton.setAttribute("aria-pressed", String(spin));
+}
+
+function refreshBooster() {
+  const firing = latched || held;
+  boostButton.setAttribute("aria-pressed", String(firing));
+  boostButton.classList.toggle("firing", firing);
+  engineStatus.classList.toggle("firing", firing);
+  engineStatus.textContent = firing ? "Booster firing" : "Booster ready";
+}
+
+function advance(dt) {
+  elapsed += dt;
+  if (spin) setAngles(yaw + 32 * dt, elevation);
+  const angle = yaw * Math.PI / 180;
+  const forwardX = -Math.sin(angle), forwardY = Math.cos(angle);
+  const target = Number(latched || held);
+  const moving = target || power > 0.003 || particles.length ||
+                 Math.abs(jetX) + Math.abs(jetY) + Math.abs(velocityX) + Math.abs(velocityY) > 0.02;
+  if (moving) {
+    // Screen-space flight remains bounded by a damped spring around the turntable centre.
+    power += (target - power) * (1 - Math.exp(-(target ? 12 : 20) * dt));
+    velocityX += (power * 264 * forwardX - 18 * jetX - 7.4 * velocityX) * dt;
+    velocityY += (power * 264 * forwardY - 18 * jetY - 7.4 * velocityY) * dt;
+    jetX += velocityX * dt;
+    jetY += velocityY * dt;
+    dirty = true;
+  }
+  for (const port of ports) {
+    const pose = muzzlePose(port.local, forwardY, -forwardX);
+    port.vx = port.previousX === undefined ? 0 : (pose.x - port.previousX) / dt;
+    port.vy = port.previousY === undefined ? 0 : (pose.y - port.previousY) / dt;
+    port.x = port.previousX = pose.x;
+    port.y = port.previousY = pose.y;
+    port.z = pose.z;
+  }
+
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.age += dt;
+    if (p.age >= p.lifetime) {
+      particles.splice(i, 1);
+      continue;
+    }
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.z += p.vz * dt;
+  }
+
+  // A detached spark keeps its birth direction and inherited port velocity.
+  // Sampling a fixed sequence avoids random glitter popping between frames.
+  emitCredit = power > 0.1 ? emitCredit + 44 * power * dt : 0;
+  while (emitCredit >= 1) {
+    emitCredit--;
+    const port = ports[serial % ports.length];
+    const phase = serial++ * 2.399963;
+    const side = Math.cos(phase), vert = Math.sin(phase);
+    const speed = 56 + 24 * (0.5 + 0.5 * Math.sin(phase * 3.1));
+    particles.push({
+      x: port.x - forwardX * 8 + forwardY * side * 1.4,
+      y: port.y - forwardY * 8 - forwardX * side * 1.4,
+      z: port.z + vert * 1.4,
+      vx: -forwardX * speed + clamp(port.vx, -35, 35) + forwardY * side * 8,
+      vy: -forwardY * speed + clamp(port.vy, -35, 35) - forwardX * side * 8,
+      vz: vert * 9,
+      age: 0,
+      lifetime: 0.38 + 0.22 * (0.5 + 0.5 * Math.cos(phase * 1.9)),
+      radius: 1.3 + 0.35 * side,
+    });
+  }
+  if (shots.length || elapsed - dt < beamUntil) dirty = true;
+  for (let i = shots.length - 1; i >= 0; i--) {
+    shots[i].age += dt;
+    if (shots[i].age >= 0.46) shots.splice(i, 1);
+  }
+  if (gunsHeld.has("KeyX")) firePulse();
+  if (gunsHeld.has("KeyC")) fireBeam();
+  pulseButton.classList.toggle("flash", elapsed < nextPulse - 0.065);
+  beamButton.classList.toggle("flash", elapsed < beamUntil);
+}
+
+pulseButton.addEventListener("click", firePulse);
+beamButton.addEventListener("click", fireBeam);
+rotateButton.addEventListener("click", () => setSpin(!spin));
+boostButton.addEventListener("click", () => {
+  latched = !latched;
+  refreshBooster();
+});
+bearing.addEventListener("input", () => {
+  setSpin(false);
+  setAngles(+bearing.value, elevation);
+});
+tilt.addEventListener("input", () => setAngles(yaw, +tilt.value));
+window.addEventListener("keydown", event => {
+  if (event.ctrlKey || event.altKey || event.metaKey) return;
+  if (event.code === "KeyB") {
+    event.preventDefault();
+    held = true;
+    refreshBooster();
+  } else if (event.code === "KeyX" || event.code === "KeyC") {
+    event.preventDefault();
+    gunsHeld.add(event.code);
+    if (!event.repeat) {
+      if (event.code === "KeyX") firePulse();
+      else fireBeam();
+    }
+  }
+});
+window.addEventListener("keyup", event => {
+  gunsHeld.delete(event.code);
+  if (event.code !== "KeyB") return;
+  held = false;
+  refreshBooster();
+});
+window.addEventListener("blur", () => {
+  held = false;
+  gunsHeld.clear();
+  refreshBooster();
+});
+
+stage.addEventListener("pointerdown", event => {
+  if (!event.isPrimary || event.button !== 0) return;
+  stage.setPointerCapture(event.pointerId);
+  setSpin(false);
+  drag = { x: event.clientX, y: event.clientY, yaw, elevation };
+});
+stage.addEventListener("pointermove", event => {
+  if (!drag || !event.isPrimary) return;
+  setAngles(drag.yaw + (event.clientX - drag.x) * 0.65,
+            drag.elevation + (event.clientY - drag.y) * 0.28);
+});
+stage.addEventListener("lostpointercapture", () => { drag = null; });
+
+let lastFrame;
+function tick(now) {
+  const dt = clamp((now - (lastFrame ?? now - 16)) * 0.001, 0.001, 0.04);
+  lastFrame = now;
+  advance(dt);
+  if (dirty && w && h) {
+    render();
+    dirty = false;
+  }
+  frameId = requestAnimationFrame(tick);
+}
+
+async function init() {
+  const strip = new Image();
+  strip.src = jet.slices;
+  await strip.decode();
+  if (strip.width !== jet.w * jet.h || strip.height !== jet.l) {
+    throw new Error("Unexpected sprite-strip dimensions.");
+  }
+  const surface = decodePartVolume(jet, strip);
+  const ringMap = new Map(jet.ring.map(([r, g, b], i) => [pack(r, g, b), i + 1]));
+  const colors = Uint32Array.from(surface.r, (r, i) => pack(r, surface.g[i], surface.b[i]));
+  const rearCutoff = (jet.l - 1) / 2 + jet.enginePorts[0][1] + 3;
+  const ring = Uint8Array.from(colors, (color, index) =>
+    surface.y[index] <= rearCutoff ? ringMap.get(color) ?? 0 : 0);
+  model = { x: surface.x, y: surface.y, z: surface.z, colors, ring };
+  resize();
+  new ResizeObserver(resize).observe(stage);
+  frameId = requestAnimationFrame(tick);
+}
+init().catch(error => {
+  engineStatus.textContent = "Could not load the craft.";
+  console.error(error);
+});
+</script>
+</body>
+</html>
+
