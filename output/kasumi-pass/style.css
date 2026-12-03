@@ -439,19 +439,29 @@ dialog dd { margin: 0; color: var(--muted); }
   .timer { min-width: 0; }
 }
 
-/* Phones, top down: the buttons get a row of their own; under them the timer (a fixed width,
-   so sector times can't push anything) and the speedometer side by side; then the atmosphere
-   toggles on the left and the map on the right. The bottom of the screen is left to the pedals. */
+/* Phones, top down: one row of buttons (the atmosphere toggles on the left, the actions on the
+   right); under it the timer (a fixed width, so sector times can't push anything) and the
+   speedometer side by side at the same height; then the map on the right. The bottom of the
+   screen is left to the pedals. */
 @media (max-width: 560px) {
   .brand { display: none; }
   .topbar { top: 10px; left: 10px; right: 10px; justify-content: flex-end; }
   .actions { gap: 6px; }
-  .actions button { padding: 5px 9px; font-size: 12px; }
+  .actions button { height: 28px; padding: 0 9px; font-size: 12px; }
   .actions .wide { display: none; }
   .actions .narrow { display: inline; }
   #help { min-width: 30px; justify-content: center; }
-  .timer {
+  .toggles { top: 10px; left: 10px; flex-direction: row; }
+  .toggles button { width: 28px; height: 28px; justify-content: center; padding: 0; }
+  /* The timer and the speedometer share a row and a height, their contents centred. */
+  .timer, .speedo {
     top: 46px;
+    height: 88px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .timer {
     left: 10px;
     transform: none;
     width: min(184px, calc(100vw - 20px - 150px - 8px));
@@ -459,22 +469,26 @@ dialog dd { margin: 0; color: var(--muted); }
     padding: 6px 8px 7px;
     text-align: left;
   }
+  body[data-hud="minimal"] .timer, body[data-hud="minimal"] .speedo { height: 64px; }
   .clock { font-size: 22px; }
   .timer-sub { justify-content: flex-start; gap: 8px; font-size: 11px; white-space: nowrap; overflow: hidden; }
   .sectors { margin-top: 5px; }
   .sectors li { flex-direction: column; align-items: flex-start; gap: 0; min-width: 0; padding: 1px 4px 2px; font-size: 9px; line-height: 1.25; overflow: hidden; }
   .sectors b { font-size: 10px; letter-spacing: -0.03em; }
   .split { left: 0; transform: none; }
-  .speedo { top: 46px; bottom: auto; right: 10px; width: 150px; padding: 7px 10px 8px; }
-  .tach { height: 7px; margin-bottom: 6px; }
-  .speed-read span { font-size: 26px; }
+  .speedo { bottom: auto; right: 10px; width: 150px; padding: 7px 10px 8px; }
+  .tach { flex: none; height: 7px; margin-bottom: 8px; }
+  .speed-read span { font-size: 30px; }
   .speed-read small { font-size: 11px; }
-  .gear span { font-size: 22px; }
+  .gear span { font-size: 24px; }
   .gear small { font-size: 9px; }
-  .toggles { top: 144px; left: 10px; flex-direction: row; }
-  .map { top: 122px; right: 10px; width: 64px; height: 136px; }
-  .status { top: 190px; max-width: calc(100vw - 168px); white-space: normal; text-align: center; }
-  .intro { top: 270px; width: calc(100vw - 20px); }
+  body[data-hud="minimal"] .tach { margin-bottom: 5px; }
+  body[data-hud="minimal"] .speed-read span { font-size: 26px; }
+  body[data-hud="minimal"] .gear span { font-size: 20px; }
+  body[data-hud="minimal"] .gear small { display: none; }
+  .map { top: 142px; right: 10px; width: 64px; height: 136px; }
+  .status { top: 146px; max-width: calc(100vw - 168px); white-space: normal; text-align: center; }
+  .intro { top: 290px; width: calc(100vw - 20px); }
   .results { width: calc(100vw - 20px); }
   .course { display: none; }
 }
