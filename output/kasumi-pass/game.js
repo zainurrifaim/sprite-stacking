@@ -226,6 +226,17 @@
     }
   }
 
+  // The middle of the road on the start line, where the garage backdrop is centred.
+  let roadCentre = null;
+  function startCentre() {
+    if (!roadCentre) {
+      const probe = C.create();
+      C.place(probe, R.START_S, 0);
+      roadCentre = {x: probe.x, y: probe.y, z: probe.z};
+    }
+    return roadCentre;
+  }
+
   // Where the car stands in the garage and how big: centred in the space the title and the
   // start panel leave free, as large as fits at any angle. In canvas pixels.
   function measureGarage() {
@@ -267,6 +278,11 @@
     const zoom = Math.pow(home.zoom, 1 - u);
     const carX = car.x + frame.ox, carY = W.groundY(car.y, car.z) + frame.oy;
     const ax = mix(home.x, carX, u), ay = mix(home.y, carY, u);
+    // The backdrop is centred on the middle of the road at the start line, not on the car,
+    // which sits a lane over in a battle; so the garage looks the same in either mode. It
+    // slides over to the car as the camera pulls back.
+    const road = startCentre();
+    const focusX = mix(road.x + frame.ox, carX, u), focusY = mix(W.groundY(road.y, road.z) + frame.oy, carY, u);
 
     // The world around the car, blown up. A copy shrunk to a quarter and stretched back with
     // smoothing gives the soft, out-of-focus version, which fades as the camera pulls back.
@@ -278,7 +294,7 @@
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = "#0b1310";
     ctx.fillRect(0, 0, W_, H_);
-    const dx = ax - zoom * carX, dy = ay - zoom * carY;
+    const dx = ax - zoom * focusX, dy = ay - zoom * focusY;
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(backdrop.sharp, dx, dy, W_ * zoom, H_ * zoom);
     if (u < 0.98) {
@@ -822,13 +838,15 @@
       carBox = {x: car.x - view.ox, y: carSy - view.oy, w: view.image.width, h: view.image.height};
       items.push({y: car.y, kind: 2, view});
     }
-    const ghost = ghostPose();
+    // The garage shows only your car: the ghost and the rival roll into view once the camera
+    // starts pulling back, so the showroom looks the same in either mode.
+    const ghost = garage.on ? null : ghostPose();
     if (ghost) {
       const gy = W.groundY(ghost.y, ghost.z);
       if (inView(ghost.x, gy, 60)) items.push({y: ghost.y, kind: 3, view: A.ghost.view(ghost.heading, ghost.lean, ghost.grade), x: ghost.x, sy: gy});
     }
     let rivalSy = 0;
-    const showRival = brain && ghostReady && inView(rival.x, rivalSy = W.groundY(rival.y, rival.z), 60);
+    const showRival = brain && ghostReady && !garage.on && inView(rival.x, rivalSy = W.groundY(rival.y, rival.z), 60);
     if (showRival) items.push({y: rival.y, kind: 5, view: A.ghost.view(rival.heading, rival.lean, rival.grade)});
     const shownLamps = lamps.filter(l => inView(l.x, W.groundY(l.y, l.z), 260));
     for (const lamp of shownLamps) {
@@ -872,9 +890,12 @@
     smokeRival.draw(ctx);
     drawParticles("dust");
 
+    // In the garage the headlights shine from the middle of the road, where the backdrop is
+    // centred, so night looks the same whichever lane the car has lined up in.
+    const lit = garage.on ? {...car, ...startCentre()} : car;
     const view = {ox, oy, width: canvas.width, height: canvas.height, lamps: shownLamps,
-      car: carReady ? car : null, ghost, braking: input().brake && car.forward > 0.5,
-      rival: brain ? rival : null, rivalBraking: !!rivalInput.brake};
+      car: carReady ? lit : null, ghost, braking: input().brake && car.forward > 0.5,
+      rival: brain && !garage.on ? rival : null, rivalBraking: !!rivalInput.brake};
     // Mist thickens as the road drops toward the valley.
     if (settings.mist) {
       const drop = clamp((T.zs[T.START_INDEX] - car.z) / (T.zs[T.START_INDEX] - T.zs[T.FINISH_INDEX]), 0, 1);
