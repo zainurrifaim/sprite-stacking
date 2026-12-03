@@ -6,17 +6,17 @@
   <meta name="theme-color" content="#14201a">
   <title>Kasumi Pass</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css?v=18">
-  <script defer src="track.js?v=18"></script>
-  <script defer src="terrain.js?v=18"></script>
-  <script defer src="assets.js?v=18"></script>
-  <script defer src="car.js?v=18"></script>
-  <script defer src="race.js?v=18"></script>
-  <script defer src="rival.js?v=18"></script>
-  <script defer src="effects.js?v=18"></script>
-  <script defer src="audio.js?v=18"></script>
-  <script defer src="music.js?v=18"></script>
-  <script defer src="game.js?v=18"></script>
+  <link rel="stylesheet" href="style.css?v=21">
+  <script defer src="track.js?v=21"></script>
+  <script defer src="terrain.js?v=21"></script>
+  <script defer src="assets.js?v=21"></script>
+  <script defer src="car.js?v=21"></script>
+  <script defer src="race.js?v=21"></script>
+  <script defer src="rival.js?v=21"></script>
+  <script defer src="effects.js?v=21"></script>
+  <script defer src="audio.js?v=21"></script>
+  <script defer src="music.js?v=21"></script>
+  <script defer src="game.js?v=21"></script>
 </head>
 <body>
   <main class="pass" aria-label="Kasumi Pass downhill driving game">
@@ -60,10 +60,13 @@
           <button type="button" data-mode="trial" aria-pressed="true">Time trial</button>
           <button type="button" data-mode="battle" aria-pressed="false">Battle</button>
         </div>
-        <div class="segmented pace" role="group" aria-label="Rival pace (1, 2, 3)">
-          <button type="button" data-pace="easy" aria-pressed="false">Easy</button>
-          <button type="button" data-pace="medium" aria-pressed="true">Medium</button>
-          <button type="button" data-pace="hard" aria-pressed="false">Hard</button>
+        <div class="garage-slot">
+          <div class="segmented pace" role="group" aria-label="Rival pace (1, 2, 3)">
+            <button type="button" data-pace="easy" aria-pressed="false">Easy</button>
+            <button type="button" data-pace="medium" aria-pressed="true">Medium</button>
+            <button type="button" data-pace="hard" aria-pressed="false">Hard</button>
+          </div>
+          <p class="garage-about">2.4 km · 5 hairpins · 3 sectors</p>
         </div>
         <p id="garage-best" class="garage-best"></p>
         <div class="garage-music">

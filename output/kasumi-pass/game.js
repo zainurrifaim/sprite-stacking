@@ -177,6 +177,7 @@
   function enterGarage() {
     garage.on = true;
     garage.zoom = null;
+    garage.space = null;
     garage.idle = 0;
     garage.yawVel = 0;
     document.body.dataset.scene = "garage";
@@ -237,19 +238,34 @@
     return roadCentre;
   }
 
-  // Where the car stands in the garage and how big: centred in the space the title and the
-  // start panel leave free, as large as fits at any angle. In canvas pixels.
-  function measureGarage() {
+  // The space the title and the start panel leave free for the car, in canvas pixels. It is
+  // measured when the garage opens and when the window changes size, and then held, so
+  // nothing in the panel (a mode switch, a longer line of text) can move the car or the
+  // scenery behind it.
+  function measureSpace() {
     const box = canvas.getBoundingClientRect();
     const head = document.querySelector(".garage-head").getBoundingClientRect();
     const panel = document.querySelector(".garage-panel").getBoundingClientRect();
     const hint = document.querySelector(".garage-hint").getBoundingClientRect();
-    const beside = panel.top < box.top + box.height * 0.5;
+    if (!box.width || !panel.height) return null;
+    // Beside the car (wide screens) the panel starts right of the middle; under it (phones and
+    // squarer windows) it is centred. Its height says nothing: on a short window a panel
+    // under the car can reach above the middle of the screen.
+    const beside = panel.left > box.left + box.width * 0.45;
     const left = beside ? Math.max(0, head.left - 40) : 0;
     const right = beside ? panel.left - 12 : box.width;
     const top = head.bottom + 6;
     const bottom = (beside ? hint.top : Math.min(panel.top, hint.top)) - 4;
-    const w = Math.max(40, right - left) / scale, h = Math.max(40, bottom - top) / scale;
+    return {left: left / scale, right: right / scale, top: top / scale, bottom: bottom / scale};
+  }
+
+  // Where the car stands in the garage and how big: centred in the free space, as large as
+  // fits at any angle at the current tilt.
+  function measureGarage() {
+    if (!garage.space) garage.space = measureSpace();
+    const space = garage.space || {left: 0, right: canvas.width, top: 0, bottom: canvas.height};
+    const {left, right, top, bottom} = space;
+    const w = Math.max(40 / scale, right - left), h = Math.max(40 / scale, bottom - top);
     const spec = A.car.spec;
     const length = spec.h * spec.scale;
     // At the garage's tilt the car is `length` wide side-on, and about `tall` from roof to
@@ -259,7 +275,7 @@
     const tall = length * pitch + rise;
     const zoom = clamp(Math.min(w * 0.78 / length, h * 0.86 / tall), 1.6, 9);
     // The ground centre sits a little below the middle, since the body rises above it.
-    return {zoom, x: (left + right) / 2 / scale, y: (top + bottom) / 2 / scale + rise * zoom * 0.5};
+    return {zoom, x: (left + right) / 2, y: (top + bottom) / 2 + rise * zoom * 0.5};
   }
 
   const ease = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
@@ -294,7 +310,13 @@
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = "#0b1310";
     ctx.fillRect(0, 0, W_, H_);
-    const dx = ax - zoom * focusX, dy = ay - zoom * focusY;
+    // Keep the blown-up copy over every edge of the screen in the garage, so no dark band can
+    // show at the side of a short or narrow window. The nudge lets go as the camera pulls back,
+    // where the copy lines up exactly with the world again.
+    let dx = ax - zoom * focusX, dy = ay - zoom * focusY;
+    const hold = (1 - u) * (1 - u);
+    dx = mix(dx, clamp(dx, W_ - W_ * zoom, 0), hold);
+    dy = mix(dy, clamp(dy, H_ - H_ * zoom, 0), hold);
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(backdrop.sharp, dx, dy, W_ * zoom, H_ * zoom);
     if (u < 0.98) {
@@ -761,12 +783,17 @@
 
   // The camera leads the car along its velocity, so more of the road ahead is in view.
   function follow(dt, snap = false) {
-    const sx = car.x, sy = W.groundY(car.y, car.z);
+    // In the garage the camera looks at the middle of the road, not at the car (a lane over in
+    // a battle), so the garage frames the same scene in either mode.
+    const at = garage.on ? startCentre() : car;
+    const sx = at.x, sy = W.groundY(at.y, at.z);
     const lead = 0.62;
     const lx = clamp(car.vx * M * lead, -canvas.width * 0.3, canvas.width * 0.3);
     const ly = clamp(car.vy * M * lead * W.PITCH, -canvas.height * 0.3, canvas.height * 0.3);
     // On the grid the car sits low on screen, clear of the start panel and the countdown.
-    const waiting = race.state === "grid" || race.state === "countdown";
+    // In the garage the camera centres on the car instead, so the blown-up backdrop reaches
+    // every edge of the screen; it eases down to the grid view as the camera pulls back.
+    const waiting = (race.state === "grid" || race.state === "countdown") && !garage.on;
     const x = sx + lx, y = sy + ly - 10 - (waiting ? canvas.height * 0.25 : 0);
     const t = snap ? 1 : 1 - Math.exp(-dt * 3.4);
     camera.x = snap ? x : mix(camera.x, x, t);
@@ -1374,7 +1401,9 @@
   $("start").addEventListener("click", startRun);
   $("garage-start").addEventListener("click", () => { beginZoom(); $("garage-start").blur(); });
   $("garage-back").addEventListener("click", () => { reset(); enterGarage(); $("garage-back").blur(); });
-  window.addEventListener("resize", () => { mapBase = null; });
+  window.addEventListener("resize", () => { mapBase = null; garage.space = null; });
+  // Text settles once the fonts are in, so measure the garage again then.
+  if (document.fonts) document.fonts.ready.then(() => { garage.space = null; });
 
   // Music: the built-in eurobeat track, or a file the player picks from their own device.
   function syncMusic() {
