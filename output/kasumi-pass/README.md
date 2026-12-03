@@ -36,7 +36,9 @@ The cars load straight from their own folders, so rebuilding either one updates 
 
 Night, Mist and Sound also have buttons under the title. The mode and the rival's pace are buttons on the start panel.
 
-The **HUD** button (or U) cycles how much of the interface covers the road. *Minimal* keeps the clock, the delta, the speedometer and the pedals. *Off* keeps only the pedals, plus Pause, Recover and the HUD button to bring the rest back.
+The **HUD** button (or U) cycles how much of the interface covers the road. *Minimal* keeps the clock, the delta, the speedometer, the map and the pedals. *Off* keeps only the pedals and the HUD button that brings the rest back (plus the start and finish panels, and "Paused" if you pause). Panels only disappear between levels; nothing moves, so the pedals stay under your thumbs.
+
+On touch screens the speedometer sits at the top with the map, leaving the bottom of the screen to the pedals. On phones the buttons get a row of their own and the timer keeps a fixed width, so sector times never squeeze them.
 
 On phones and tablets each pedal is held for as long as a finger rests on it. Sliding onto another pedal moves the press there, so you can rock between left and right, or roll from Gas to Brake, without lifting. Drifting off a pedal's edge into empty space doesn't drop it. Long presses can't select text or open the callout menu. Touch play also gets a **Recover** button in place of R.
 

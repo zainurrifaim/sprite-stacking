@@ -820,9 +820,10 @@
     setText($("elevation"), Math.round(car.z / M) + " m");
     setText($("grade"), (car.grade < 0 ? "−" : "+") + Math.abs(car.grade * 100).toFixed(0) + "%");
     let status = "", tone = "";
-    if (loadError) status = loadError;
-    else if (!carReady) status = "Loading the AE86";
-    else if (paused) status = "Paused";
+    // "alert" lines stay up even with the interface turned off.
+    if (loadError) { status = loadError; tone = "alert"; }
+    else if (!carReady) { status = "Loading the AE86"; tone = "alert"; }
+    else if (paused) { status = "Paused"; tone = "alert"; }
     else if (now < flashUntil) status = flashText;
     else if (stuck > 1.2) status = coarse.matches ? "Against the barrier · hold Brake to reverse, or Recover" : "Against the barrier · S to reverse, R to recover";
     else if (car.offRoad > W.EDGE + 6 * M) status = coarse.matches ? "Off the road · tap Recover" : "Off the road · R to recover";
@@ -1015,7 +1016,7 @@
     setText($("hud-level"), HUD_NAMES[level]);
     if (announce) {
       saveSettings();
-      flash({full: "Full interface", minimal: "Minimal interface", clean: coarse.matches ? "Interface hidden · tap HUD to bring it back" : "Interface hidden · U brings it back"}[level], 1.6);
+      flash({full: "Full interface", minimal: "Minimal interface", clean: "Interface off"}[level], 1.6);
     }
   }
 
